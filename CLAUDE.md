@@ -1,0 +1,100 @@
+@AGENTS.md
+
+# Maple Maven Designs — Operations Platform
+
+Internal web app for Maple Maven Designs (Nigerian design/construction firm). It tracks every site's projects, tasks,
+expenses and invoices in one place, with WhatsApp and email notifications. Built by Ibeh Chimaobi and Madike Olisaemeka.
+
+- Original brief: `Maple_Maven_Operations_Platform_Brief.pdf` (22 Oct 2026). Its November timeline slipped; work started 9 Dec 2026.
+- Kickoff plan (living doc, Claude Docs): https://claude.ai/artifact/UHcct9Htd481FMsQheVhif. It holds the revised timeline,
+  this week's actions, open questions with deadlines, the technical approach and risks. Keep it in step when plans change.
+
+## Decisions already made (don't re-open unless the user does)
+
+- **Build, not buy:** a custom web app, not a configured SaaS.
+- **Stack:** Next.js 16 (App Router, TS, Tailwind) + PostgreSQL on Supabase via **Prisma 6** + Supabase Auth (email/password)
+  and Storage + Twilio WhatsApp + an email provider (Resend or SendGrid, not chosen yet). Hosting: Vercel.
+- **Prisma, not supabase-js queries + RLS.** The user asked why and accepted it. Consequence: Prisma bypasses RLS, so
+  **every query must go through the scopes in `src/lib/permissions.ts`**.
+- **Folder:** the local `C:\Users\ibehc\Documents`, deliberately not OneDrive\Documents (sync would choke on node_modules).
+- **Money:** stored as kobo in `BigInt` (`amountKobo`, `budgetKobo`); VAT in basis points (`vatRateBp`, 750 = 7.5%). Use `src/lib/money.ts`.
+- **One `.env` file** (Next.js and Prisma both read it). `.env.example` is the template; `.env` is gitignored.
+
+## Revised timeline
+
+| Dates | Work |
+| --- | --- |
+| Dec 9–11 | Kickoff + WhatsApp/Meta setup |
+| Dec 10–18 | Design screens |
+| Dec 14–23 | Build projects + tasks |
+| Dec 24–Jan 1 | Holidays, reduced work |
+| Jan 4–13 | Build expenses + invoices |
+| Jan 6–15 | Notifications + data import |
+| Jan 18–22 | Pilot on one site (if WhatsApp isn't approved by Jan 15, pilot on email only) |
+| **Jan 25, 2027** | **Launch, all sites** |
+
+## Scope (from the brief)
+
+Four roles: DIRECTOR (everything), PROJECT_MANAGER (own projects), SITE_STAFF (own tasks and own expenses),
+ACCOUNTS (all expenses and invoices). Five features:
+
+1. Projects (site, client, PM, budget, phases, milestones)
+2. Tasks (owner, due date, statuses todo/in progress/blocked/done, comments, photos)
+3. Expenses (receipt photo, approval: PM or accounts approves; above the director limit a director must also sign off; nobody approves their own)
+4. Invoices (line items, VAT, PDF by email, part-paid/paid/overdue, payments)
+5. Notifications (the event table is in `src/lib/notify.ts`)
+
+Out of scope: native apps, payroll/HR, inventory, client portal, online payments, accounting integration (CSV export instead), offline mode.
+
+## What exists (as of 10 Dec 2026)
+
+- Database: Supabase project (Ireland, eu-west-1), migrated (`init`) and seeded. `DATABASE_URL` needs `?pgbouncer=true`.
+- `prisma/schema.prisma`: full data model. `prisma/seed.ts`: 4 sites, placeholder categories, settings, first director.
+- `src/lib/`: `db.ts`, `auth.ts` (`getCurrentUser` memoised per request, `requireUser(roles)`), `permissions.ts`
+  (scopes, `can`, `decideExpense`), `money.ts` (incl. `formatNairaShort`), `format.ts` (WAT dates, `lagosToday`,
+  status → badge maps), `nav.ts` (sidebar items per role; `ready: false` = shown as "Soon"), `notify.ts`, `supabase/server.ts`.
+- `src/proxy.ts`: session refresh + redirect to /login. Public: /login, /auth/*, /api/webhooks. **Next 16 renamed middleware to proxy.**
+- UI follows the Open Design prototype (designs folder:
+  `C:\Users\ibehc\AppData\Roaming\Open Design\namespaces\release-stable-win\data\projects\f65b3bc6-934e-48ca-a9a2-ad3ccc1d7f66`).
+  Its tokens and component classes (`.btn`, `.badge`, `.card`, `.input`, `.sidebar`, ...) are ported into `src/app/globals.css`;
+  tokens are Tailwind utilities (`bg-surface`, `text-muted`, `text-red-fg`). Reuse these rather than raw Tailwind colours.
+- Pages: `/login` (show-password, forgot-password email), `/auth/confirm` (email link → session), `(app)` route group with
+  the shell (`(app)/layout.tsx` + `shell-frame.tsx`), `/dashboard` (office roles: stats, needs-attention, projects by site;
+  site staff: tasks overdue / due today), `/account/password`.
+- `/projects` (office roles only; filters in the URL: `q`, `site`, `status`, `pm`) and `/projects/[id]` with tabs as
+  `?tab=phases|tasks|expenses|invoices` (each tab streams in its own Suspense). Out-of-scope ids 404. "New project" and
+  "Edit" are disabled "Soon" buttons until those screens are designed. Shared helpers: `src/lib/projects.ts`
+  (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
+- Designs still missing from the folder: create/edit project, phases & milestones, task list/detail, create/edit task, and
+  every round-2 screen except expense list and log expense (index links to them but the files were never saved).
+- Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
+  data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
+- Git: only the create-next-app initial commit. All of the above is uncommitted. Commit only when the user asks.
+
+## Next steps
+
+1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
+   or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
+2. Create a private Supabase Storage bucket for attachments (receipts, site photos).
+3. Project list + detail are built. Next: create/edit project, phases, task list/detail, create/edit task (all wait on designs).
+4. Then expenses (approval flow using `decideExpense` + the `director_approval_limit_kobo` setting), invoices (PDF), notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
+
+## Open questions (placeholders in code until answered)
+
+- Sites beyond the four, and the PM for each
+- User count per role
+- Director approval limit (placeholder ₦500,000)
+- Expense categories (placeholder list)
+- Invoice template, VAT rate (placeholder 7.5%), numbering (placeholder prefix `MMD-`)
+- WhatsApp business number and Meta Business account owner. Verification should start ASAP: it gates notifications.
+- Where existing records live, and how much history to import
+- Which site pilots
+- Budget and launch sign-off
+
+## Gotchas
+
+- Next.js 16: read `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Pages reading cookies or the DB need
+  a Suspense boundary (`loading.tsx`) or the build fails with "uncached or runtime data during prerendering".
+- `tsconfig` target is ES2022 (BigInt literals need ≥ ES2020).
+- `WHATSAPP_ENABLED=false` until Meta approves the sender and templates. Business-initiated WhatsApp messages must use approved templates (`contentSid`).
+- npm warns that it skipped install scripts. `postinstall` runs `prisma generate`; run `npx prisma generate` manually if the client seems stale.

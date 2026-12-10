@@ -1,0 +1,347 @@
+// Maple Maven Designs — Operations Platform data model.
+// Everything hangs off Project: a project belongs to one Site and has one PM.
+// Money is stored in kobo (1 NGN = 100 kobo) as integers, so totals never round wrong.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  DIRECTOR
+  PROJECT_MANAGER
+  SITE_STAFF
+  ACCOUNTS
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+
+enum ExpenseStatus {
+  SUBMITTED // waiting for PM or accounts
+  AWAITING_DIRECTOR // above the director limit, PM/accounts approved
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PART_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model Site {
+  id        String    @id @default(cuid())
+  name      String    @unique // Lagos, Abuja, Kaduna, Calabar, ...
+  city      String
+  active    Boolean   @default(true)
+  projects  Project[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model User {
+  id         String  @id @default(cuid())
+  authUserId String? @unique // Supabase Auth user id
+  name       String
+  email      String  @unique
+  phone      String? // E.164, e.g. +2348012345678, used for WhatsApp
+  role       Role
+  active     Boolean @default(true)
+
+  managedProjects   Project[]         @relation("ProjectManager")
+  assignedTasks     Task[]            @relation("TaskAssignee")
+  createdTasks      Task[]            @relation("TaskCreator")
+  taskComments      TaskComment[]
+  attachments       Attachment[]
+  submittedExpenses Expense[]         @relation("ExpenseSubmitter")
+  approvals         ExpenseApproval[]
+  notifications     Notification[]
+  createdInvoices   Invoice[]
+  recordedPayments  Payment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Client {
+  id        String    @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  projects  Project[]
+  invoices  Invoice[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  code        String        @unique // e.g. LAG-2027-001
+  name        String
+  description String?
+  status      ProjectStatus @default(PLANNING)
+  budgetKobo  BigInt
+  startDate   DateTime
+  endDate     DateTime
+
+  siteId   String
+  site     Site    @relation(fields: [siteId], references: [id])
+  pmId     String
+  pm       User    @relation("ProjectManager", fields: [pmId], references: [id])
+  clientId String?
+  client   Client? @relation(fields: [clientId], references: [id])
+
+  phases   Phase[]
+  tasks    Task[]
+  expenses Expense[]
+  invoices Invoice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([siteId])
+  @@index([pmId])
+}
+
+model Phase {
+  id         String      @id @default(cuid())
+  projectId  String
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name       String
+  order      Int
+  startDate  DateTime?
+  endDate    DateTime?
+  milestones Milestone[]
+  tasks      Task[]
+
+  @@index([projectId])
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  phaseId     String
+  phase       Phase     @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  name        String
+  dueDate     DateTime
+  completedAt DateTime?
+
+  @@index([phaseId])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phaseId     String?
+  phase       Phase?     @relation(fields: [phaseId], references: [id])
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  dueDate     DateTime
+  completedAt DateTime?
+
+  assigneeId  String
+  assignee    User   @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdById String
+  createdBy   User   @relation("TaskCreator", fields: [createdById], references: [id])
+
+  comments    TaskComment[]
+  attachments Attachment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([dueDate, status])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+// Photos from site and receipt images; the file itself lives in Supabase Storage.
+model Attachment {
+  id           String   @id @default(cuid())
+  storagePath  String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  taskId       String?
+  task         Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  expenseId    String?
+  expense      Expense? @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+}
+
+model ExpenseCategory {
+  id       String    @id @default(cuid())
+  name     String    @unique // list to be confirmed with accounts
+  active   Boolean   @default(true)
+  expenses Expense[]
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id])
+  categoryId  String
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  amountKobo  BigInt
+  spentOn     DateTime
+  description String
+  status      ExpenseStatus   @default(SUBMITTED)
+
+  submittedById String
+  submittedBy   User   @relation("ExpenseSubmitter", fields: [submittedById], references: [id])
+
+  receipts  Attachment[]
+  approvals ExpenseApproval[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, status])
+  @@index([submittedById])
+}
+
+// One row per approval step: the audit trail of who decided what, and when.
+model ExpenseApproval {
+  id         String           @id @default(cuid())
+  expenseId  String
+  expense    Expense          @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  approverId String
+  approver   User             @relation(fields: [approverId], references: [id])
+  role       Role // role the approver acted in
+  decision   ApprovalDecision
+  note       String?
+  createdAt  DateTime         @default(now())
+
+  @@index([expenseId])
+}
+
+model Invoice {
+  id        String        @id @default(cuid())
+  number    String        @unique // numbering scheme to be confirmed with accounts
+  projectId String
+  project   Project       @relation(fields: [projectId], references: [id])
+  clientId  String
+  client    Client        @relation(fields: [clientId], references: [id])
+  status    InvoiceStatus @default(DRAFT)
+  issueDate DateTime?
+  dueDate   DateTime
+  vatRateBp Int // VAT in basis points: 750 = 7.5%
+  notes     String?
+
+  lines    InvoiceLine[]
+  payments Payment[]
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([status, dueDate])
+}
+
+model InvoiceLine {
+  id            String  @id @default(cuid())
+  invoiceId     String
+  invoice       Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description   String
+  quantity      Decimal @db.Decimal(12, 2)
+  unitPriceKobo BigInt
+  order         Int
+}
+
+model Payment {
+  id           String   @id @default(cuid())
+  invoiceId    String
+  invoice      Invoice  @relation(fields: [invoiceId], references: [id])
+  amountKobo   BigInt
+  paidOn       DateTime
+  method       String? // transfer, cheque, cash
+  reference    String?
+  recordedById String
+  recordedBy   User     @relation(fields: [recordedById], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+// Every outgoing WhatsApp/email message, with delivery status from Twilio / the email provider.
+model Notification {
+  id          String              @id @default(cuid())
+  userId      String?
+  user        User?               @relation(fields: [userId], references: [id])
+  toAddress   String // phone or email actually used
+  channel     NotificationChannel
+  event       String // e.g. task.assigned, expense.submitted
+  templateKey String?
+  payload     Json
+  status      NotificationStatus  @default(QUEUED)
+  providerId  String? // Twilio message SID / email id
+  error       String?
+  sentAt      DateTime?
+  createdAt   DateTime            @default(now())
+
+  @@index([status])
+}
+
+// Settings that accounts and directors confirm, changeable without new code.
+model Setting {
+  key       String   @id // director_approval_limit_kobo, vat_rate_bp, invoice_prefix
+  value     String
+  updatedAt DateTime @updatedAt
+}
