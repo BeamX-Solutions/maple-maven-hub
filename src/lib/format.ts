@@ -32,6 +32,18 @@ export function formatMonthRange(start: Date | null, end: Date | null): string {
   return "";
 }
 
+/** A date as an <input type="date"> value (YYYY-MM-DD), read in Lagos time. */
+export function toDateInput(d: Date): string {
+  return new Date(d.getTime() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** An <input type="date"> value as midnight in Lagos. Null if it isn't a real calendar date. */
+export function parseDateInput(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}T00:00:00+01:00`);
+  return Number.isNaN(d.getTime()) || toDateInput(d) !== value ? null : d;
+}
+
 /** Start of today and start of tomorrow, in Lagos time, as UTC instants for database queries. */
 export function lagosToday(now: Date): { start: Date; end: Date } {
   const lagos = new Date(now.getTime() + LAGOS_OFFSET_MS);

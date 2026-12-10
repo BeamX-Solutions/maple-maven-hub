@@ -62,21 +62,25 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   the shell (`(app)/layout.tsx` + `shell-frame.tsx`), `/dashboard` (office roles: stats, needs-attention, projects by site;
   site staff: tasks overdue / due today), `/account/password`.
 - `/projects` (office roles only; filters in the URL: `q`, `site`, `status`, `pm`) and `/projects/[id]` with tabs as
-  `?tab=phases|tasks|expenses|invoices` (each tab streams in its own Suspense). Out-of-scope ids 404. "New project" and
-  "Edit" are disabled "Soon" buttons until those screens are designed. Shared helpers: `src/lib/projects.ts`
+  `?tab=phases|tasks|expenses|invoices` (each tab streams in its own Suspense). Out-of-scope ids 404.
+- `/projects/new` (director) and `/projects/[id]/edit` (director, or the project's PM): one `ProjectForm`, actions in
+  `projects/actions.ts`, validation in `projects/project-input.ts`. A PM can't change code, site, PM or budget (locked in
+  the form and ignored on the server). Blank code → `nextCode`: first 3 letters of the site + year + number (Abuja → ABU,
+  not the design's ABV; add a `Site.code` column if they want IATA-style codes). "New client…" creates a Client inline.
+  Built without a design, following the Log expense form. Shared helpers: `src/lib/projects.ts`
   (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
 - Designs still missing from the folder: create/edit project, phases & milestones, task list/detail, create/edit task, and
   every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: only the create-next-app initial commit. All of the above is uncommitted. Commit only when the user asks.
+- Git: foundation committed on branch `build/foundation` (2cf8084); the project form is uncommitted. Commit only when the user asks.
 
 ## Next steps
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
 2. Create a private Supabase Storage bucket for attachments (receipts, site photos).
-3. Project list + detail are built. Next: create/edit project, phases, task list/detail, create/edit task (all wait on designs).
+3. Projects: list, detail, create/edit are built. Next: phases & milestones editing, task list/detail, create/edit task.
 4. Then expenses (approval flow using `decideExpense` + the `director_approval_limit_kobo` setting), invoices (PDF), notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
 
 ## Open questions (placeholders in code until answered)
