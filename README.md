@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Maple Maven Designs — Operations Platform
 
-## Getting Started
+One internal web app where Maple Maven tracks every site's projects, tasks, expenses and invoices,
+with WhatsApp and email notifications. Launch target: 25 January 2027 (see the kickoff plan).
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Next.js 16 (App Router, TypeScript, Tailwind), mobile-friendly
+- PostgreSQL on Supabase, via Prisma
+- Supabase Auth (login) and Storage (receipts, site photos)
+- Twilio WhatsApp API, plus an email provider (to choose: Resend or SendGrid)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Getting started
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Create a Supabase project. Copy `.env.example` to `.env` and fill in the values. Both Next.js and Prisma read it.
+2. `npm install`
+3. `npm run db:migrate` creates the tables.
+4. `npm run db:seed` adds the four sites, placeholder expense categories and settings, and the first director (`SEED_ADMIN_EMAIL`).
+5. In Supabase > Authentication, create a user with the same email as the director.
+6. `npm run dev`, open http://localhost:3000, and sign in.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Where things live
 
-## Learn More
+| Path | What |
+| --- | --- |
+| `prisma/schema.prisma` | Data model: Site → Project → Phase/Task/Expense/Invoice |
+| `src/lib/permissions.ts` | Who can see and do what, per role; the expense approval rules |
+| `src/lib/auth.ts` | Current user and `requireUser(roles)` |
+| `src/lib/notify.ts` | WhatsApp and email sending, with a log of every message |
+| `src/lib/money.ts` | Naira helpers; amounts are stored in kobo |
+| `src/proxy.ts` | Session refresh and redirect to /login |
 
-To learn more about Next.js, take a look at the following resources:
+## Placeholders to confirm
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+These are open questions in the kickoff plan. They are stored as settings or seed data, so changing them needs no new code.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Director approval limit: ₦500,000 (`director_approval_limit_kobo`)
+- VAT rate: 7.5% (`vat_rate_bp`) and invoice prefix `MMD-`
+- Expense categories
+- Sites beyond Lagos, Abuja, Kaduna and Calabar
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+WhatsApp stays off (`WHATSAPP_ENABLED=false`) until Meta approves the business sender and message templates. Until then, notifications go by email only.

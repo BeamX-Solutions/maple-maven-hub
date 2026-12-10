@@ -1,0 +1,107 @@
+import type { Expense, Prisma, Project, Role, User } from "@prisma/client";
+
+// Access rules from the brief, enforced on the server for every request.
+//   Director:  everything
+//   PM:        projects they manage
+//   Staff:     tasks assigned to them, expenses they logged
+//   Accounts:  all expenses and invoices, read-only on plans and tasks
+
+type Actor = Pick<User, "id" | "role">;
+
+/** Prisma filter for the projects an actor may see. */
+export function projectScope(actor: Actor): Prisma.ProjectWhereInput {
+  switch (actor.role) {
+    case "DIRECTOR":
+    case "ACCOUNTS":
+      return {};
+    case "PROJECT_MANAGER":
+      return { pmId: actor.id };
+    case "SITE_STAFF":
+      return { tasks: { some: { assigneeId: actor.id } } };
+  }
+}
+
+export function taskScope(actor: Actor): Prisma.TaskWhereInput {
+  switch (actor.role) {
+    case "DIRECTOR":
+    case "ACCOUNTS":
+      return {};
+    case "PROJECT_MANAGER":
+      return { project: { pmId: actor.id } };
+    case "SITE_STAFF":
+      return { assigneeId: actor.id };
+  }
+}
+
+export function expenseScope(actor: Actor): Prisma.ExpenseWhereInput {
+  switch (actor.role) {
+    case "DIRECTOR":
+    case "ACCOUNTS":
+      return {};
+    case "PROJECT_MANAGER":
+      return { project: { pmId: actor.id } };
+    case "SITE_STAFF":
+      return { submittedById: actor.id };
+  }
+}
+
+export function invoiceScope(actor: Actor): Prisma.InvoiceWhereInput | null {
+  switch (actor.role) {
+    case "DIRECTOR":
+    case "ACCOUNTS":
+      return {};
+    case "PROJECT_MANAGER":
+      return { project: { pmId: actor.id } }; // can see and request, not issue
+    case "SITE_STAFF":
+      return null; // no access
+  }
+}
+
+export const can = {
+  createProject: (a: Actor) => a.role === "DIRECTOR",
+  manageUsers: (a: Actor) => a.role === "DIRECTOR",
+  planProject: (a: Actor, p: Pick<Project, "pmId">) =>
+    a.role === "DIRECTOR" || (a.role === "PROJECT_MANAGER" && p.pmId === a.id),
+  assignTasks: (a: Actor, p: Pick<Project, "pmId">) => can.planProject(a, p),
+  issueInvoice: (a: Actor) => a.role === "DIRECTOR" || a.role === "ACCOUNTS",
+  recordPayment: (a: Actor) => a.role === "DIRECTOR" || a.role === "ACCOUNTS",
+};
+
+// ---------- Expense approval ----------
+//   SUBMITTED --(PM of the project, or accounts)--> APPROVED, or AWAITING_DIRECTOR if above the limit
+//   AWAITING_DIRECTOR --(director)--> APPROVED
+//   any open state --(anyone allowed to approve it)--> REJECTED
+// Nobody approves their own expense.
+
+export type ApprovalOutcome =
+  | { ok: true; nextStatus: Expense["status"] }
+  | { ok: false; reason: string };
+
+export function decideExpense(
+  actor: Actor,
+  expense: Pick<Expense, "status" | "amountKobo" | "submittedById">,
+  project: Pick<Project, "pmId">,
+  decision: "APPROVED" | "REJECTED",
+  directorLimitKobo: bigint,
+): ApprovalOutcome {
+  if (expense.submittedById === actor.id) return { ok: false, reason: "You cannot approve your own expense." };
+
+  const isProjectPm = actor.role === "PROJECT_MANAGER" && project.pmId === actor.id;
+  const firstLineRoles: Role[] = ["ACCOUNTS", "DIRECTOR"];
+
+  if (expense.status === "SUBMITTED") {
+    if (!isProjectPm && !firstLineRoles.includes(actor.role)) {
+      return { ok: false, reason: "Only the project's PM, accounts or a director can approve this." };
+    }
+    if (decision === "REJECTED") return { ok: true, nextStatus: "REJECTED" };
+    const needsDirector = expense.amountKobo > directorLimitKobo && actor.role !== "DIRECTOR";
+    return { ok: true, nextStatus: needsDirector ? "AWAITING_DIRECTOR" : "APPROVED" };
+  }
+
+  if (expense.status === "AWAITING_DIRECTOR") {
+    if (actor.role !== "DIRECTOR") return { ok: false, reason: "This expense needs a director's sign-off." };
+    return { ok: true, nextStatus: decision === "APPROVED" ? "APPROVED" : "REJECTED" };
+  }
+
+  return { ok: false, reason: `This expense is already ${expense.status.toLowerCase()}.` };
+}
