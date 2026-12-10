@@ -71,6 +71,14 @@ export const ROLE_LABEL: Record<Role, string> = {
   ACCOUNTS: "Accounts",
 };
 
+/** What each role can do, as shown when choosing one (brief, section 3). */
+export const ROLE_HELP: Record<Role, string> = {
+  DIRECTOR: "Everything, on every site. Signs off large expenses and manages people.",
+  PROJECT_MANAGER: "Plans and runs the projects they manage, and approves their expenses.",
+  SITE_STAFF: "Sees the tasks given to them and logs their own expenses.",
+  ACCOUNTS: "All expenses and invoices. Approves expenses and records payments.",
+};
+
 // ---------- Status badges ----------
 // One colour system across the product (style guide):
 //   grey = not started, blue = in progress, amber = waiting / at risk, red = problem, green = done.
