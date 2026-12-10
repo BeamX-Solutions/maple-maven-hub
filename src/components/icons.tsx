@@ -101,3 +101,10 @@ export const PencilIcon = svg(<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13
 export const TrashIcon = svg(
   <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />,
 );
+export const DownloadIcon = svg(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />);
+export const MailIcon = svg(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </>,
+);

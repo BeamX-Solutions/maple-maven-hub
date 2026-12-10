@@ -7,7 +7,8 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { daysOverdue, EXPENSE_STATUS, formatDate, lagosToday, PROJECT_STATUS, TASK_STATUS } from "@/lib/format";
 import { formatNairaShort } from "@/lib/money";
-import { awaitingDecisionBy, projectScope, taskScope } from "@/lib/permissions";
+import { invoiceFigures, OPEN_STATUSES } from "@/lib/invoices";
+import { awaitingDecisionBy, can, invoiceScope, projectScope, taskScope } from "@/lib/permissions";
 import { approvedSpendByProject, budgetFigures } from "@/lib/projects";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -26,8 +27,12 @@ async function OfficeDashboard({ user }: { user: User }) {
     AND: [taskScope(user), { status: { not: "DONE" }, dueDate: { lt: today.start } }],
   };
   const awaitingWhere: Prisma.ExpenseWhereInput = awaitingDecisionBy(user) ?? { id: "none" };
+  // Overdue invoices are for whoever chases payment: directors and accounts.
+  const lateInvoiceWhere: Prisma.InvoiceWhereInput = can.recordPayment(user)
+    ? { AND: [invoiceScope(user) ?? { id: "none" }, { status: { in: OPEN_STATUSES }, dueDate: { lt: today.start } }] }
+    : { id: "none" };
 
-  const [projects, overdueCount, overdueTasks, awaitingCount, awaiting] = await Promise.all([
+  const [projects, overdueCount, overdueTasks, awaitingCount, awaiting, lateInvoiceCount, lateInvoices] = await Promise.all([
     db.project.findMany({
       where: projectScope(user),
       include: {
@@ -58,6 +63,22 @@ async function OfficeDashboard({ user }: { user: User }) {
         submittedBy: { select: { name: true } },
       },
     }),
+    db.invoice.count({ where: lateInvoiceWhere }),
+    db.invoice.findMany({
+      where: lateInvoiceWhere,
+      orderBy: { dueDate: "asc" },
+      take: 5,
+      select: {
+        id: true,
+        number: true,
+        dueDate: true,
+        vatRateBp: true,
+        client: { select: { name: true } },
+        project: { select: { code: true } },
+        lines: { select: { quantity: true, unitPriceKobo: true } },
+        payments: { select: { amountKobo: true } },
+      },
+    }),
   ]);
 
   const spentBy = await approvedSpendByProject(projects.map((p) => p.id));
@@ -70,7 +91,8 @@ async function OfficeDashboard({ user }: { user: User }) {
   for (const p of projects) bySite.set(p.site.name, [...(bySite.get(p.site.name) ?? []), p]);
 
   const now = new Date();
-  const attentionCount = awaitingCount + overdueCount;
+  const attentionCount = awaitingCount + lateInvoiceCount + overdueCount;
+  const shown = awaiting.length + lateInvoices.length + overdueTasks.length;
 
   return (
     <>
@@ -89,7 +111,7 @@ async function OfficeDashboard({ user }: { user: User }) {
         {attentionCount === 0 ? (
           <p className="flex items-center gap-2 text-sm text-muted">
             <CheckIcon className="icon icon-sm text-green-fg" />
-            Nothing waiting on you, and no overdue tasks.
+            Nothing waiting on you, and nothing overdue.
           </p>
         ) : (
           <ul className="flex flex-col gap-2.5">
@@ -102,6 +124,18 @@ async function OfficeDashboard({ user }: { user: User }) {
                 badge={<StatusBadge meta={e.status === "AWAITING_DIRECTOR" ? EXPENSE_STATUS.AWAITING_DIRECTOR : { label: "Awaiting you", tone: "amber" }} />}
               />
             ))}
+            {lateInvoices.map((inv) => {
+              const days = daysOverdue(inv.dueDate, now);
+              return (
+                <AttentionRow
+                  key={inv.id}
+                  href={`/invoices/${inv.id}`}
+                  title={`Chase payment: ${inv.number}`}
+                  sub={`${inv.project.code} · ${inv.client.name} · ${formatNairaShort(invoiceFigures(inv).balance)} owed · ${days === 1 ? "1 day" : `${days} days`} late`}
+                  badge={<span className="badge badge-red">Overdue</span>}
+                />
+              );
+            })}
             {overdueTasks.map((t) => {
               const days = daysOverdue(t.dueDate, now);
               return (
@@ -114,9 +148,9 @@ async function OfficeDashboard({ user }: { user: User }) {
                 />
               );
             })}
-            {attentionCount > awaiting.length + overdueTasks.length && (
+            {attentionCount > shown && (
               <li className="text-xs text-muted">
-                Showing the oldest {awaiting.length + overdueTasks.length} of {attentionCount}.
+                Showing the oldest {shown} of {attentionCount}.
               </li>
             )}
           </ul>

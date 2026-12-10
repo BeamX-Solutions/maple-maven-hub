@@ -96,6 +96,19 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   `director_approval_limit_kobo` setting (`src/lib/settings.ts`); above it a PM/accounts approval moves the expense to
   AWAITING_DIRECTOR and notifies directors. Decisions use a status-guarded `updateMany` so two approvers can't both win.
   Approval rules and queues checked in a rolled-back transaction. Image shrink/upload shared in `src/lib/image-upload.ts`.
+- Invoices: `/invoices` (director, accounts, PMs read-only for their projects; filters in the URL incl. "Unpaid";
+  Outstanding/Overdue totals; CSV at `/invoices/export`), `/invoices/new?project=` and `/invoices/[id]/edit` (drafts
+  only; line items with live totals; "New client…" inline), `/invoices/[id]` (lines, totals, Bill to with editable client
+  details, payments with record/remove, Issue / Email again / Void), `/invoices/[id]/pdf` (opens in the browser).
+  Lifecycle in `src/lib/invoices.ts`: drafts carry a throwaway `DRAFT-<uuid>` number; issuing assigns
+  `<invoice_prefix><year>-0001` (gapless: issued invoices are voided, never deleted; void only with no payments) and
+  emails the PDF to the client. Status from payments (SENT/PART_PAID/PAID); OVERDUE is computed on read
+  (`effectiveStatus`, `statusWhere`), never stored. PDF via `pdf-lib` (`src/lib/pdf/invoice-pdf.ts`, logo embedded in
+  `logo.ts`): standard fonts have no ₦, so amounts print as "NGN". Optional settings `invoice_company_details` and
+  `invoice_payment_details` print the address/TIN and bank details. `notify()` now takes email attachments (not logged)
+  and returns per-channel results; without `EMAIL_API_KEY` an email is only logged and the page says nothing was sent.
+  Overdue invoices show in the dashboard's "Needs your attention" for directors and accounts. Shared CSV helpers in `src/lib/csv.ts`.
+  Numbering, figures, filters, validation and PDF checked in a rolled-back transaction.
 - `getCurrentUser` awaits `connection()`: link prefetches expose cookies early and Supabase reads the clock, which
   Cache Components forbids before request-time work. `/` redirects to /dashboard in `next.config.ts`. Shared helpers: `src/lib/projects.ts`
   (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
@@ -103,15 +116,15 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   expense detail, and every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases committed (5dce48c); tasks committed (9a10014); expenses uncommitted. Commit only when the user asks.
+- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases committed (5dce48c); tasks committed (9a10014); expenses committed (7a14c1e); invoices uncommitted. Commit only when the user asks.
 
 ## Next steps
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
-2. Projects, phases, People, tasks and expenses are built. Next: invoices (line items, VAT, PDF by email, payments,
-   part-paid/paid/overdue).
-3. Then notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
+2. All five features' screens are built. Invoice emails need the email provider (Resend or SendGrid) chosen and
+   wired into `sendEmail` in `notify.ts`, with PDF attachments.
+3. Next: notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
 
 ## Open questions (placeholders in code until answered)
 
@@ -119,7 +132,8 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
 - User count per role
 - Director approval limit (placeholder ₦500,000)
 - Expense categories (placeholder list)
-- Invoice template, VAT rate (placeholder 7.5%), numbering (placeholder prefix `MMD-`)
+- Invoice template (company address/TIN and bank details go in the `invoice_company_details` / `invoice_payment_details`
+  settings), VAT rate (placeholder 7.5%), numbering (placeholder `MMD-2026-0001`), default payment terms (placeholder 30 days)
 - WhatsApp business number and Meta Business account owner. Verification should start ASAP: it gates notifications.
 - Where existing records live, and how much history to import
 - Which site pilots

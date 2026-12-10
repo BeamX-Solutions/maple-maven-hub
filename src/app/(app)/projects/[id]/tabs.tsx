@@ -14,8 +14,9 @@ import {
   lagosToday,
   TASK_STATUS,
 } from "@/lib/format";
-import { formatNaira, formatNairaShort, invoiceTotals } from "@/lib/money";
-import { expenseScope, invoiceScope, taskScope } from "@/lib/permissions";
+import { formatNaira, formatNairaShort } from "@/lib/money";
+import { effectiveStatus, invoiceFigures, isDraftNumber } from "@/lib/invoices";
+import { can, expenseScope, invoiceScope, taskScope } from "@/lib/permissions";
 import { approvedSpendByProject, budgetFigures } from "@/lib/projects";
 import { loadPhases, phaseStates } from "./phases/data";
 import { MilestoneDate, MilestoneToggle } from "./phases/planner";
@@ -291,11 +292,13 @@ export async function InvoicesTab({ projectId, user }: { projectId: string; user
   const scope = invoiceScope(user);
   if (!scope) return null; // the page hides this tab for roles without invoice access
   const where = { AND: [scope, { projectId }] };
+  const todayStart = lagosToday(new Date()).start;
+  const canIssue = can.issueInvoice(user);
 
   const [invoices, count] = await Promise.all([
     db.invoice.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ issueDate: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
       take: LIST_LIMIT,
       select: {
         id: true,
@@ -303,32 +306,61 @@ export async function InvoicesTab({ projectId, user }: { projectId: string; user
         status: true,
         dueDate: true,
         vatRateBp: true,
+        client: { select: { name: true } },
         lines: { select: { quantity: true, unitPriceKobo: true } },
         payments: { select: { amountKobo: true } },
       },
     }),
     db.invoice.count({ where }),
   ]);
+
+  const actions = (
+    <div className="mb-3 flex flex-wrap justify-end gap-2">
+      {count > 0 && (
+        <Link href={`/invoices?project=${projectId}`} className="btn btn-ghost btn-sm">All invoices for this project</Link>
+      )}
+      {canIssue && (
+        <Link href={`/invoices/new?project=${projectId}`} className="btn btn-secondary btn-sm">
+          <PlusIcon className="icon icon-sm" />
+          New invoice
+        </Link>
+      )}
+    </div>
+  );
+
   if (count === 0) {
-    return <Empty title="No invoices yet" body="Invoices raised for this project will appear here." />;
+    return (
+      <>
+        {actions}
+        <Empty title="No invoices yet" body="Invoices raised for this project will appear here." />
+      </>
+    );
   }
 
   return (
     <>
+      {actions}
       <ul className="card p-0!">
         {invoices.map((inv) => {
-          const { gross } = invoiceTotals(inv.lines, inv.vatRateBp);
-          const paid = inv.payments.reduce((sum, p) => sum + p.amountKobo, 0n);
+          const { gross, paid } = invoiceFigures(inv);
+          const status = effectiveStatus(inv, todayStart);
           const sub =
-            inv.status === "PAID"
-              ? `Paid in full · ${formatNaira(gross)}`
-              : inv.status === "DRAFT" || inv.status === "VOID"
-                ? `${INVOICE_STATUS[inv.status].label} · ${formatNaira(gross)}`
+            status === "PAID"
+              ? `${inv.client.name} · paid in full · ${formatNaira(gross)}`
+              : status === "DRAFT" || status === "VOID"
+                ? `${inv.client.name} · ${formatNaira(gross)}`
                 : paid > 0n
                   ? `Due ${formatDate(inv.dueDate)} · ${formatNaira(paid)} paid of ${formatNaira(gross)}`
                   : `Due ${formatDate(inv.dueDate)} · ${formatNaira(gross)}`;
           return (
-            <PreviewRow key={inv.id} title={inv.number} mono sub={sub} right={<StatusBadge meta={INVOICE_STATUS[inv.status]} />} />
+            <PreviewRow
+              key={inv.id}
+              href={`/invoices/${inv.id}`}
+              title={isDraftNumber(inv.number) ? "Draft invoice" : inv.number}
+              mono={!isDraftNumber(inv.number)}
+              sub={sub}
+              right={<StatusBadge meta={INVOICE_STATUS[status]} />}
+            />
           );
         })}
       </ul>

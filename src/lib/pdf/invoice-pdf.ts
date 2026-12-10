@@ -1,0 +1,266 @@
+import "server-only";
+import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
+import { formatDate } from "../format";
+import { LOGO_PNG_BASE64 } from "./logo";
+
+export type InvoicePdfData = {
+  number: string;
+  /** Shown as a stamp when not simply SENT: DRAFT, PART-PAID, PAID, OVERDUE, VOID. */
+  status: "DRAFT" | "SENT" | "PART_PAID" | "PAID" | "OVERDUE" | "VOID";
+  issueDate: Date | null;
+  dueDate: Date;
+  vatRateBp: number;
+  client: { name: string; email: string | null; phone: string | null; address: string | null };
+  project: { code: string; name: string };
+  lines: { description: string; quantity: string; unitPriceKobo: bigint; amountKobo: bigint }[];
+  totals: { net: bigint; vat: bigint; gross: bigint; paid: bigint; balance: bigint };
+  notes: string | null;
+  /** Free text from settings, one item per line. Either may be empty. */
+  company: string;
+  payment: string;
+};
+
+// A4 in points, with the brand's gold and near-black.
+const W = 595.28;
+const H = 841.89;
+const M = 48;
+const GOLD = rgb(0.6, 0.45, 0.27);
+const INK = rgb(0.13, 0.15, 0.18);
+const MUTED = rgb(0.42, 0.42, 0.42);
+const RULE = rgb(0.87, 0.85, 0.82);
+const STAMP: Partial<Record<InvoicePdfData["status"], { text: string; color: ReturnType<typeof rgb> }>> = {
+  DRAFT: { text: "DRAFT", color: MUTED },
+  PART_PAID: { text: "PART-PAID", color: rgb(0.7, 0.45, 0.05) },
+  PAID: { text: "PAID", color: rgb(0.13, 0.5, 0.27) },
+  OVERDUE: { text: "OVERDUE", color: rgb(0.72, 0.15, 0.15) },
+  VOID: { text: "VOID", color: rgb(0.72, 0.15, 0.15) },
+};
+
+// Table columns: description, qty, unit price, amount (right edges for the numbers).
+const COL_QTY_R = 318;
+const COL_PRICE_R = 430;
+const COL_AMT_R = W - M;
+const DESC_W = 215;
+
+/** NGN 1,234,567.89. The standard PDF fonts have no ₦ glyph. */
+function money(kobo: bigint): string {
+  const neg = kobo < 0n;
+  const abs = neg ? -kobo : kobo;
+  const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${neg ? "-" : ""}NGN ${whole}.${(abs % 100n).toString().padStart(2, "0")}`;
+}
+
+function quantityLabel(q: string): string {
+  return q.replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+}
+
+export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`Invoice ${d.number}`);
+  pdf.setAuthor("Maple Maven Designs");
+  pdf.setCreator("Maple Maven Operations");
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const logo = await pdf.embedPng(Buffer.from(LOGO_PNG_BASE64, "base64"));
+
+  // Standard fonts only encode Windows-1252: drop accents (Ọ → O) and replace anything else rather than fail.
+  const safe = makeSanitizer(regular);
+
+  let page = pdf.addPage([W, H]);
+  let y = H - M;
+
+  const text = (s: string, x: number, yy: number, o: { font?: PDFFont; size?: number; color?: ReturnType<typeof rgb>; right?: boolean } = {}) => {
+    const font = o.font ?? regular;
+    const size = o.size ?? 10;
+    const str = safe(s);
+    const xx = o.right ? x - font.widthOfTextAtSize(str, size) : x;
+    page.drawText(str, { x: xx, y: yy, size, font, color: o.color ?? INK });
+  };
+  const rule = (yy: number, from = M, to = W - M) =>
+    page.drawLine({ start: { x: from, y: yy }, end: { x: to, y: yy }, thickness: 0.75, color: RULE });
+
+  // ---- Header: logo and company details on the left, INVOICE and dates on the right.
+  const logoH = 64;
+  const logoW = (logo.width / logo.height) * logoH;
+  page.drawImage(logo, { x: M, y: y - logoH, width: logoW, height: logoH });
+  let leftY = y - logoH - 16;
+  text("Maple Maven Designs", M, leftY, { font: bold, size: 10.5 });
+  for (const line of splitLines(d.company)) {
+    leftY -= 13;
+    text(line, M, leftY, { size: 9, color: MUTED });
+  }
+
+  text("INVOICE", W - M, y - 22, { font: bold, size: 24, color: GOLD, right: true });
+  let rightY = y - 44;
+  const meta: [string, string][] = [
+    ["Invoice no.", d.status === "DRAFT" ? "Draft" : d.number],
+    ["Issue date", d.issueDate ? formatDate(d.issueDate) : "Not issued"],
+    ["Due date", formatDate(d.dueDate)],
+    ["Project", d.project.code],
+  ];
+  for (const [k, v] of meta) {
+    text(k, W - M - 120, rightY, { size: 9, color: MUTED, right: true });
+    text(v, W - M, rightY, { font: bold, size: 9.5, right: true });
+    rightY -= 14;
+  }
+  const stamp = STAMP[d.status];
+  if (stamp) {
+    const size = 13;
+    const tw = bold.widthOfTextAtSize(stamp.text, size);
+    rightY -= 8;
+    page.drawRectangle({ x: W - M - tw - 16, y: rightY - 6, width: tw + 16, height: 22, borderColor: stamp.color, borderWidth: 1.5 });
+    text(stamp.text, W - M - 8, rightY, { font: bold, size, color: stamp.color, right: true });
+    rightY -= 16;
+  }
+
+  // ---- Bill to and project.
+  y = Math.min(leftY, rightY) - 30;
+  text("BILL TO", M, y, { font: bold, size: 8.5, color: GOLD });
+  text("PROJECT", 320, y, { font: bold, size: 8.5, color: GOLD });
+  y -= 15;
+  const billTo = [d.client.name, ...splitLines(d.client.address ?? ""), d.client.email ?? "", d.client.phone ?? ""].filter(Boolean);
+  const projectLines = wrap(safe(`${d.project.code} · ${d.project.name}`), regular, 10, W - M - 320);
+  for (let i = 0; i < Math.max(billTo.length, projectLines.length); i++) {
+    if (billTo[i]) text(billTo[i], M, y, { font: i === 0 ? bold : regular, size: 10 });
+    if (projectLines[i]) text(projectLines[i], 320, y, { size: 10 });
+    y -= 13.5;
+  }
+
+  // ---- Line items.
+  y -= 18;
+  const tableHead = () => {
+    page.drawRectangle({ x: M, y: y - 7, width: W - 2 * M, height: 22, color: rgb(0.96, 0.94, 0.91) });
+    text("Description", M + 8, y, { font: bold, size: 9 });
+    text("Qty", COL_QTY_R, y, { font: bold, size: 9, right: true });
+    text("Unit price", COL_PRICE_R, y, { font: bold, size: 9, right: true });
+    text("Amount", COL_AMT_R - 8, y, { font: bold, size: 9, right: true });
+    y -= 24;
+  };
+  const newPage = () => {
+    page = pdf.addPage([W, H]);
+    y = H - M;
+    text(`Invoice ${d.status === "DRAFT" ? "(draft)" : d.number}, continued`, M, y, { size: 9, color: MUTED });
+    y -= 26;
+  };
+  tableHead();
+
+  for (const line of d.lines) {
+    const descLines = wrap(safe(line.description), regular, 10, DESC_W);
+    const needed = descLines.length * 13 + 10;
+    if (y - needed < M + 40) {
+      newPage();
+      tableHead();
+    }
+    text(quantityLabel(line.quantity), COL_QTY_R, y, { size: 10, right: true });
+    text(money(line.unitPriceKobo), COL_PRICE_R, y, { size: 10, right: true });
+    text(money(line.amountKobo), COL_AMT_R - 8, y, { size: 10, right: true });
+    for (const dl of descLines) {
+      text(dl, M + 8, y, { size: 10 });
+      y -= 13;
+    }
+    y -= 6;
+    rule(y + 8);
+    y -= 4;
+  }
+
+  // ---- Totals block, kept together.
+  const totals: [string, string, boolean][] = [
+    ["Subtotal", money(d.totals.net), false],
+    [`VAT (${d.vatRateBp / 100}%)`, money(d.totals.vat), false],
+    ["Total", money(d.totals.gross), true],
+  ];
+  if (d.totals.paid > 0n) {
+    totals.push(["Paid", `-${money(d.totals.paid)}`, false]);
+    totals.push(["Balance due", money(d.totals.balance), true]);
+  }
+  if (y - totals.length * 18 - 20 < M + 40) newPage();
+  y -= 8;
+  for (const [k, v, strong] of totals) {
+    if (strong) rule(y + 12, 330);
+    text(k, COL_PRICE_R - 60, y, { font: strong ? bold : regular, size: strong ? 11 : 10, color: strong ? INK : MUTED, right: true });
+    text(v, COL_AMT_R - 8, y, { font: strong ? bold : regular, size: strong ? 11 : 10, right: true });
+    y -= strong ? 20 : 16;
+  }
+
+  // ---- Notes and payment details.
+  const blocks: [string, string][] = [];
+  if (d.notes?.trim()) blocks.push(["NOTES", d.notes]);
+  if (d.payment.trim()) blocks.push(["HOW TO PAY", d.payment]);
+  for (const [title, body] of blocks) {
+    const lines = splitLines(body).flatMap((l) => wrap(safe(l), regular, 9.5, W - 2 * M));
+    if (y - 30 - lines.length * 13 < M + 20) newPage();
+    y -= 16;
+    text(title, M, y, { font: bold, size: 8.5, color: GOLD });
+    y -= 14;
+    for (const l of lines) {
+      text(l, M, y, { size: 9.5 });
+      y -= 13;
+    }
+  }
+
+  // ---- Footer on every page.
+  const pages = pdf.getPages();
+  pages.forEach((p, i) => {
+    page = p;
+    rule(M - 8);
+    text(d.status === "DRAFT" ? "Draft invoice" : `Invoice ${d.number}`, M, M - 22, { size: 8, color: MUTED });
+    text(`Page ${i + 1} of ${pages.length}`, W - M, M - 22, { size: 8, color: MUTED, right: true });
+  });
+
+  return pdf.save();
+}
+
+function splitLines(s: string): string[] {
+  return s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+
+/** Greedy word wrap; very long words are broken by character. */
+function wrap(s: string, font: PDFFont, size: number, width: number): string[] {
+  const out: string[] = [];
+  for (const para of splitLines(s).length ? splitLines(s) : [""]) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      const tryLine = line ? `${line} ${word}` : word;
+      if (safeWidth(font, tryLine, size) <= width) {
+        line = tryLine;
+        continue;
+      }
+      if (line) out.push(line);
+      line = word;
+      while (safeWidth(font, line, size) > width && line.length > 1) {
+        let cut = line.length - 1;
+        while (cut > 1 && safeWidth(font, line.slice(0, cut), size) > width) cut--;
+        out.push(line.slice(0, cut));
+        line = line.slice(cut);
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function safeWidth(font: PDFFont, s: string, size: number): number {
+  try {
+    return font.widthOfTextAtSize(s, size);
+  } catch {
+    return s.length * size * 0.6; // unencodable characters are replaced when drawn; estimate meanwhile
+  }
+}
+
+function makeSanitizer(font: PDFFont) {
+  const ok = new Map<string, boolean>();
+  return (s: string) =>
+    Array.from(s.replace(/₦/g, "NGN ").normalize("NFKD").replace(/[̀-ͯ]/g, ""))
+      .map((ch) => {
+        if (!ok.has(ch)) {
+          try {
+            font.encodeText(ch);
+            ok.set(ch, true);
+          } catch {
+            ok.set(ch, false);
+          }
+        }
+        return ok.get(ch) ? ch : "?";
+      })
+      .join("");
+}
