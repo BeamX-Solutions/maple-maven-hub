@@ -36,3 +36,12 @@ export async function invoiceTemplateText(): Promise<{ company: string; payment:
   const get = (key: string) => rows.find((r) => r.key === key)?.value.trim() ?? "";
   return { company: get("invoice_company_details"), payment: get("invoice_payment_details") };
 }
+
+/**
+ * Whether the daily job also emails clients when their invoice becomes overdue (day 1, 7, 14, 30).
+ * Off unless the invoice_client_reminders setting is "on": accounts should agree before clients get automatic emails.
+ */
+export async function invoiceClientReminders(): Promise<boolean> {
+  const row = await db.setting.findUnique({ where: { key: "invoice_client_reminders" } });
+  return row?.value.trim().toLowerCase() === "on";
+}

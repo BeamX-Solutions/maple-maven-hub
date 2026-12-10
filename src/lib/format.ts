@@ -93,7 +93,7 @@ export const ROLE_HELP: Record<Role, string> = {
 //   grey = not started, blue = in progress, amber = waiting / at risk, red = problem, green = done.
 
 export type BadgeTone = "grey" | "blue" | "amber" | "red" | "green";
-type StatusMeta = { label: string; tone: BadgeTone };
+export type StatusMeta = { label: string; tone: BadgeTone };
 
 export const PROJECT_STATUS: Record<ProjectStatus, StatusMeta> = {
   PLANNING: { label: "Planning", tone: "grey" },

@@ -6,8 +6,8 @@ import { after } from "next/server";
 import type { User } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
 import { formatNaira } from "@/lib/money";
+import { expenseDecided, expenseSubmitted } from "@/lib/messages";
 import { notify } from "@/lib/notify";
 import { decideExpense, expenseScope } from "@/lib/permissions";
 import { directorLimitKobo } from "@/lib/settings";
@@ -20,8 +20,6 @@ export type ExpenseFormState = {
   values?: ExpenseFormValues;
   attempt?: number;
 };
-
-const link = (id: string) => `${process.env.APP_URL ?? ""}/expenses/${id}`;
 
 // ---------- Log ----------
 
@@ -67,10 +65,15 @@ function notifySubmitted(expenseId: string) {
     await notify(
       "expense.submitted",
       { userId: e.project.pm.id, phone: e.project.pm.phone, email: e.project.pm.email },
-      {
-        subject: `Expense to approve: ${formatNaira(e.amountKobo)} on ${e.project.code}`,
-        text: `${e.submittedBy.name} logged ${formatNaira(e.amountKobo)} on ${e.project.code}: ${e.description} (${formatDate(e.spentOn)}).\n${link(e.id)}`,
-      },
+      expenseSubmitted({
+        to: e.project.pm.name,
+        amount: formatNaira(e.amountKobo),
+        projectCode: e.project.code,
+        description: e.description,
+        by: e.submittedBy.name,
+        expenseId: e.id,
+        directorSignOff: false,
+      }),
     );
   });
 }
@@ -122,7 +125,10 @@ export async function decide(
 
 function notifyDecided(expenseId: string, status: string, by: Pick<User, "name">) {
   after(async () => {
-    const e = await db.expense.findUnique({ where: { id: expenseId }, include: { submittedBy: true, project: { select: { code: true } } } });
+    const e = await db.expense.findUnique({
+      where: { id: expenseId },
+      include: { submittedBy: true, project: { select: { code: true } }, approvals: { orderBy: { createdAt: "desc" }, take: 1 } },
+    });
     if (!e) return;
     const amount = formatNaira(e.amountKobo);
     if (status === "AWAITING_DIRECTOR") {
@@ -132,19 +138,33 @@ function notifyDecided(expenseId: string, status: string, by: Pick<User, "name">
         await notify(
           "expense.submitted",
           { userId: d.id, phone: d.phone, email: d.email },
-          {
-            subject: `Director sign-off needed: ${amount} on ${e.project.code}`,
-            text: `${by.name} approved ${amount} on ${e.project.code} (${e.description}). It's above the sign-off limit, so it needs a director.\n${link(e.id)}`,
-          },
+          expenseSubmitted({
+            to: d.name,
+            amount,
+            projectCode: e.project.code,
+            description: e.description,
+            by: e.submittedBy.name,
+            expenseId: e.id,
+            directorSignOff: true,
+          }),
         );
       }
       return;
     }
-    const verb = status === "APPROVED" ? "approved" : "rejected";
+    if (!e.submittedBy.active) return;
     await notify(
       "expense.decided",
       { userId: e.submittedBy.id, phone: e.submittedBy.phone, email: e.submittedBy.email },
-      { subject: `Expense ${verb}: ${amount}`, text: `${by.name} ${verb} your expense of ${amount} on ${e.project.code} (${e.description}).\n${link(e.id)}` },
+      expenseDecided({
+        to: e.submittedBy.name,
+        amount,
+        projectCode: e.project.code,
+        description: e.description,
+        verdict: status === "APPROVED" ? "approved" : "rejected",
+        by: by.name,
+        note: e.approvals[0]?.note ?? null,
+        expenseId: e.id,
+      }),
     );
   });
 }

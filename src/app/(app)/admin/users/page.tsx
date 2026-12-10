@@ -9,6 +9,7 @@ import { initials, ROLE_LABEL } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { lastSignIns } from "@/lib/sign-in-links";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { AdminTabs } from "../admin-tabs";
 import { accountStatus } from "./account-status";
 
 export const metadata: Metadata = { title: "People" };
@@ -30,6 +31,7 @@ export default async function PeoplePage() {
 
   return (
     <>
+      <AdminTabs current="/admin/users" />
       <div className="mb-4.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-x-2.5">
           <h1 className="text-[19px]">People</h1>

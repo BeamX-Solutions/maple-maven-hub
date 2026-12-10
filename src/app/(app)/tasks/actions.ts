@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
+import { taskAssigned } from "@/lib/messages";
 import { notify } from "@/lib/notify";
 import { can, taskScope } from "@/lib/permissions";
 import { createUploadTicket, IMAGE_TYPES, MAX_UPLOAD_BYTES, objectInfo, removeObjects, type UploadTicket } from "@/lib/storage";
@@ -36,15 +37,19 @@ function notifyAssigned(taskId: string, by: Pick<User, "id" | "name">) {
       where: { id: taskId },
       include: { assignee: true, project: { select: { code: true, name: true } } },
     });
-    if (!task || task.assignee.id === by.id) return; // no message for giving yourself a task
-    const link = `${process.env.APP_URL ?? ""}/tasks/${task.id}`;
+    if (!task || task.assignee.id === by.id || !task.assignee.active) return; // no message for giving yourself a task
     await notify(
       "task.assigned",
       { userId: task.assignee.id, phone: task.assignee.phone, email: task.assignee.email },
-      {
-        subject: `New task: ${task.title}`,
-        text: `${by.name} gave you a task on ${task.project.code} (${task.project.name}): ${task.title}. Due ${formatDate(task.dueDate)}.\n${link}`,
-      },
+      taskAssigned({
+        to: task.assignee.name,
+        by: by.name,
+        projectCode: task.project.code,
+        projectName: task.project.name,
+        title: task.title,
+        due: formatDate(task.dueDate),
+        taskId: task.id,
+      }),
     );
   });
 }
