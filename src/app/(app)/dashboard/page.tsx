@@ -116,6 +116,7 @@ async function OfficeDashboard({ user }: { user: User }) {
               return (
                 <AttentionRow
                   key={t.id}
+                  href={`/tasks/${t.id}`}
                   title={t.title}
                   sub={`${t.project.code} · ${t.assignee.name} · ${days === 1 ? "1 day" : `${days} days`} overdue`}
                   badge={<span className="badge badge-red">Overdue</span>}
@@ -185,16 +186,18 @@ function StatTile({ value, label, warn = false }: { value: string; label: string
   );
 }
 
-function AttentionRow({ title, sub, badge }: { title: string; sub: string; badge: React.ReactNode }) {
-  return (
-    <li className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+function AttentionRow({ title, sub, badge, href }: { title: string; sub: string; badge: React.ReactNode; href?: string }) {
+  const body = (
+    <>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[13.5px] font-semibold">{title}</span>
         <span className="truncate text-xs text-muted">{sub}</span>
       </span>
       <span className="flex-none">{badge}</span>
-    </li>
+    </>
   );
+  const cls = "flex items-center justify-between gap-3 rounded-md border border-border p-3";
+  return <li>{href ? <Link href={href} className={`${cls} card-interactive`}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
 }
 
 function ProjectRow(p: {
@@ -285,6 +288,7 @@ async function StaffDashboard({ user }: { user: User }) {
                 return (
                   <StaffTaskRow
                     key={t.id}
+                    id={t.id}
                     title={t.title}
                     sub={`${t.project.code} · ${t.project.name}`}
                     status={t.status}
@@ -297,7 +301,7 @@ async function StaffDashboard({ user }: { user: User }) {
           {dueToday.length > 0 && (
             <TaskGroup title="Due today">
               {dueToday.map((t) => (
-                <StaffTaskRow key={t.id} title={t.title} sub={`${t.project.code} · ${t.project.name}`} status={t.status} />
+                <StaffTaskRow key={t.id} id={t.id} title={t.title} sub={`${t.project.code} · ${t.project.name}`} status={t.status} />
               ))}
             </TaskGroup>
           )}
@@ -319,9 +323,10 @@ function TaskGroup({ title, icon, children }: { title: string; icon?: React.Reac
   );
 }
 
-function StaffTaskRow(t: { title: string; sub: string; status: keyof typeof TASK_STATUS; flag?: string }) {
+function StaffTaskRow(t: { id: string; title: string; sub: string; status: keyof typeof TASK_STATUS; flag?: string }) {
   return (
-    <li className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3.5">
+    <li>
+    <Link href={`/tasks/${t.id}`} className="card-interactive flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3.5">
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[14.5px] font-semibold">{t.title}</span>
         <span className="truncate text-[12.5px] text-muted">{t.sub}</span>
@@ -330,6 +335,7 @@ function StaffTaskRow(t: { title: string; sub: string; status: keyof typeof TASK
         <StatusBadge meta={TASK_STATUS[t.status]} />
         {t.flag && <FlagBadge>{t.flag}</FlagBadge>}
       </span>
+    </Link>
     </li>
   );
 }

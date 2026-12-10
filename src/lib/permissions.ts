@@ -63,6 +63,10 @@ export const can = {
   planProject: (a: Actor, p: Pick<Project, "pmId">) =>
     a.role === "DIRECTOR" || (a.role === "PROJECT_MANAGER" && p.pmId === a.id),
   assignTasks: (a: Actor, p: Pick<Project, "pmId">) => can.planProject(a, p),
+  /** Status and photos: whoever plans the project, and the person doing the task. */
+  workOnTask: (a: Actor, t: { assigneeId: string }, p: Pick<Project, "pmId">) => can.planProject(a, p) || t.assigneeId === a.id,
+  /** Anyone who can see the task, except accounts (read-only on plans and tasks). */
+  commentOnTask: (a: Actor) => a.role !== "ACCOUNTS",
   issueInvoice: (a: Actor) => a.role === "DIRECTOR" || a.role === "ACCOUNTS",
   recordPayment: (a: Actor) => a.role === "DIRECTOR" || a.role === "ACCOUNTS",
 };

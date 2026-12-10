@@ -9,7 +9,7 @@ import { PROJECT_STATUS } from "@/lib/format";
 import { formatNairaShort } from "@/lib/money";
 import { can, projectScope } from "@/lib/permissions";
 import { approvedSpendByProject, budgetFigures } from "@/lib/projects";
-import { ProjectFilters } from "./project-filters";
+import { UrlFilters } from "@/components/url-filters";
 
 export const metadata: Metadata = { title: "Projects" };
 
@@ -77,12 +77,22 @@ export default async function ProjectsPage(props: PageProps<"/projects">) {
       </div>
 
       {totalInScope > 0 && (
-        <ProjectFilters
+        <UrlFilters
           key={`${q}|${site}|${status}|${pm}`}
-          values={{ q, site, status, pm }}
-          sites={sites}
-          pms={showPmFilter ? pms : null}
-          statuses={Object.entries(PROJECT_STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
+          search={{ value: q, placeholder: "Search by name or code", label: "Search projects" }}
+          selects={[
+            { name: "site", label: "Filter by site", value: site, emptyLabel: "All sites", options: sites.map((x) => ({ value: x.id, label: x.name })) },
+            {
+              name: "status",
+              label: "Filter by status",
+              value: status,
+              emptyLabel: "All statuses",
+              options: Object.entries(PROJECT_STATUS).map(([value, meta]) => ({ value, label: meta.label })),
+            },
+            ...(showPmFilter
+              ? [{ name: "pm", label: "Filter by project manager", value: pm, emptyLabel: "All PMs", options: pms.map((u) => ({ value: u.id, label: u.name })) }]
+              : []),
+          ]}
         />
       )}
 
