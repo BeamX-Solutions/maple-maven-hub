@@ -67,20 +67,27 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   `projects/actions.ts`, validation in `projects/project-input.ts`. A PM can't change code, site, PM or budget (locked in
   the form and ignored on the server). Blank code → `nextCode`: first 3 letters of the site + year + number (Abuja → ABU,
   not the design's ABV; add a `Site.code` column if they want IATA-style codes). "New client…" creates a Client inline.
-  Built without a design, following the Log expense form. Shared helpers: `src/lib/projects.ts`
+  Built without a design, following the Log expense form.
+- Admin › People (`/admin` → `/admin/users`, director only): list with Active / Invited / Deactivated, add person,
+  edit (name, email, WhatsApp number, role), deactivate/reactivate (blocked while they run open projects; you can't
+  change your own role or deactivate yourself). No Supabase emails: adding someone calls `generateLink` (creates their
+  Supabase login) and shows a one-time link to send on WhatsApp/copy. The link opens `/auth/accept`, which only uses
+  the token on a button press (WhatsApp link previews would burn a GET), then `/account/password?welcome=1`.
+  Needs `SUPABASE_SERVICE_ROLE_KEY` in `.env` (`src/lib/supabase/admin.ts`, server only); without it the page explains
+  how to add it. Phones stored as E.164 via `src/lib/phone.ts`. Shared helpers: `src/lib/projects.ts`
   (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
 - Designs still missing from the folder: create/edit project, phases & milestones, task list/detail, create/edit task, and
   every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: foundation committed on branch `build/foundation` (2cf8084); the project form is uncommitted. Commit only when the user asks.
+- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People is uncommitted. Commit only when the user asks.
 
 ## Next steps
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
 2. Create a private Supabase Storage bucket for attachments (receipts, site photos).
-3. Projects: list, detail, create/edit are built. Next: phases & milestones editing, task list/detail, create/edit task.
+3. Projects (list, detail, create/edit) and People are built. Next: phases & milestones editing, task list/detail, create/edit task.
 4. Then expenses (approval flow using `decideExpense` + the `director_approval_limit_kobo` setting), invoices (PDF), notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
 
 ## Open questions (placeholders in code until answered)

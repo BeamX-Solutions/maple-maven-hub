@@ -30,7 +30,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </div>
           <LoginForm notice={notice} />
           <p className="mt-5.5 text-center text-[12.5px] text-muted">
-            No sign-up: a director creates your account, then emails you a link to set a password.
+            No sign-up: a director creates your account and sends you a link to set your password.
           </p>
         </div>
       </div>

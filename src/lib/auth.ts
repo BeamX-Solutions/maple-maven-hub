@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import type { Role, User } from "@prisma/client";
 import { db } from "./db";
 import { createSupabaseServerClient } from "./supabase/server";
@@ -9,6 +10,9 @@ import { createSupabaseServerClient } from "./supabase/server";
  * Memoised per request, so the shell and the page share one lookup.
  */
 export const getCurrentUser = cache(async (): Promise<User | null> => {
+  // Who is signed in is decided per request, never in a prefetch: Supabase reads the clock to check the
+  // session, which Next forbids before request-time work (link prefetches make cookies available early).
+  await connection();
   const supabase = await createSupabaseServerClient();
   const {
     data: { user: authUser },
