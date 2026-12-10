@@ -79,6 +79,15 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   detail tab's look): add/edit/reorder/delete phases (dates optional), add/edit/delete milestones, tick done. Deleting a
   phase cascades its milestones and detaches its tasks. Planners can also tick milestones on the project's Phases tab.
   Loader `phases/data.ts` (`loadPhases`, `phaseStates`), actions `phases/actions.ts`.
+- Tasks: `/tasks` (everyone; "My tasks" by default, office roles can switch to everyone's; filters in the URL; open
+  tasks grouped Overdue / Due today / Coming up), `/tasks/[id]` (status buttons for the assignee or a planner,
+  details, photos, comments; accounts read-only), `/tasks/new?project=` and `/tasks/[id]/edit` (planners; delete
+  on the edit page). Rules in `can.workOnTask` / `can.commentOnTask`. Assigning calls `notify("task.assigned")` via
+  `after()`. `completedAt` is set when status becomes DONE. Shared filter bar: `src/components/url-filters.tsx`.
+- Photos: private Supabase Storage bucket `attachments` (created 10 Dec 2026; images only, 10 MB). Browser shrinks to
+  ≤2000px JPEG, gets a one-time signed upload URL from a server action, uploads straight to Storage (Vercel caps
+  request bodies at 4.5 MB), then a second action checks the object exists and records the Attachment. Shown via
+  1-hour signed URLs. Helpers in `src/lib/storage.ts`; reuse for expense receipts.
 - `getCurrentUser` awaits `connection()`: link prefetches expose cookies early and Supabase reads the clock, which
   Cache Components forbids before request-time work. `/` redirects to /dashboard in `next.config.ts`. Shared helpers: `src/lib/projects.ts`
   (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
@@ -86,15 +95,15 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases planner uncommitted. Commit only when the user asks.
+- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases committed (5dce48c); tasks uncommitted. Commit only when the user asks.
 
 ## Next steps
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
-2. Create a private Supabase Storage bucket for attachments (receipts, site photos).
-3. Projects (list, detail, create/edit, phases) and People are built. Next: tasks (list, detail with comments/photos, create/edit).
-4. Then expenses (approval flow using `decideExpense` + the `director_approval_limit_kobo` setting), invoices (PDF), notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
+2. Projects, phases, People and tasks are built (the Dec 14–23 round). Next: expenses (list and log-expense have
+   designs; approval flow using `decideExpense` + the `director_approval_limit_kobo` setting; receipts via `storage.ts`).
+3. Then invoices (PDF), notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
 
 ## Open questions (placeholders in code until answered)
 

@@ -4,7 +4,7 @@
 import type { Project, User } from "@prisma/client";
 import { FlagBadge, StatusBadge } from "@/components/status-badge";
 import Link from "next/link";
-import { CheckIcon, DotIcon, PencilIcon, RingIcon } from "@/components/icons";
+import { CheckIcon, DotIcon, PencilIcon, PlusIcon, RingIcon } from "@/components/icons";
 import { db } from "@/lib/db";
 import {
   daysOverdue,
@@ -154,7 +154,7 @@ export async function PhasesTab({ projectId, canPlan }: { projectId: string; can
 
 // ---------- Tasks ----------
 
-export async function TasksTab({ projectId, user }: { projectId: string; user: User }) {
+export async function TasksTab({ projectId, user, canPlan }: { projectId: string; user: User; canPlan: boolean }) {
   const where = { AND: [taskScope(user), { projectId }] };
   const select = {
     id: true,
@@ -171,8 +171,19 @@ export async function TasksTab({ projectId, user }: { projectId: string; user: U
     db.task.count({ where: { AND: [where, { status: { not: "DONE" } }] } }),
     db.task.count({ where: { AND: [where, { status: "DONE" }] } }),
   ]);
+  const addHref = `/tasks/new?project=${projectId}`;
   if (openCount + doneCount === 0) {
-    return <Empty title="No tasks yet" body="Tasks for this project will appear here once they're assigned." />;
+    return (
+      <div className="card empty-state">
+        <h3>No tasks yet</h3>
+        <p className="text-sm">{canPlan ? "Give the first task to someone on the team." : "Tasks for this project will appear here once they're assigned."}</p>
+        {canPlan && (
+          <Link href={addHref} className="btn btn-primary btn-sm mt-4">
+            New task
+          </Link>
+        )}
+      </div>
+    );
   }
 
   const now = new Date();
@@ -181,6 +192,17 @@ export async function TasksTab({ projectId, user }: { projectId: string; user: U
 
   return (
     <>
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
+        <Link href={`/tasks?who=all&project=${projectId}`} className="btn btn-ghost btn-sm">
+          All tasks for this project
+        </Link>
+        {canPlan && (
+          <Link href={addHref} className="btn btn-secondary btn-sm">
+            <PlusIcon className="icon icon-sm" />
+            New task
+          </Link>
+        )}
+      </div>
       <ul className="card p-0!">
         {tasks.map((t) => {
           const overdue = t.status !== "DONE" && t.dueDate < today;
@@ -188,6 +210,7 @@ export async function TasksTab({ projectId, user }: { projectId: string; user: U
           return (
             <PreviewRow
               key={t.id}
+              href={`/tasks/${t.id}`}
               title={t.title}
               sub={`${t.assignee.name} · due ${formatDate(t.dueDate)}${overdue ? ` · ${days === 1 ? "1 day" : `${days} days`} overdue` : ""}`}
               right={
@@ -310,15 +333,22 @@ export async function InvoicesTab({ projectId, user }: { projectId: string; user
 
 // ---------- Shared bits ----------
 
-function PreviewRow({ title, sub, right, mono = false }: { title: string; sub: string; right: React.ReactNode; mono?: boolean }) {
-  return (
-    <li className="preview-row">
+function PreviewRow({ title, sub, right, mono = false, href }: { title: string; sub: string; right: React.ReactNode; mono?: boolean; href?: string }) {
+  const body = (
+    <>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className={`truncate font-semibold ${mono ? "ds-mono text-[13px]" : "text-[13.5px]"}`}>{title}</span>
         <span className="text-xs text-muted">{sub}</span>
       </span>
       <span className="flex flex-none flex-wrap items-center justify-end gap-x-3 gap-y-1.5">{right}</span>
+    </>
+  );
+  return href ? (
+    <li className="border-t border-border first:border-t-0">
+      <Link href={href} className="preview-row border-t-0! hover:bg-surface-2">{body}</Link>
     </li>
+  ) : (
+    <li className="preview-row">{body}</li>
   );
 }
 

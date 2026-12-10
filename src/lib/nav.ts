@@ -18,7 +18,7 @@ const ALL: Role[] = ["DIRECTOR", "PROJECT_MANAGER", "SITE_STAFF", "ACCOUNTS"];
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: ALL, ready: true },
   { href: "/projects", label: "Projects", icon: "projects", roles: ["DIRECTOR", "PROJECT_MANAGER", "ACCOUNTS"], ready: true },
-  { href: "/tasks", label: "My tasks", icon: "tasks", roles: ALL, ready: false },
+  { href: "/tasks", label: "My tasks", icon: "tasks", roles: ALL, ready: true },
   { href: "/expenses", label: "Expenses", icon: "expenses", roles: ALL, ready: false },
   { href: "/invoices", label: "Invoices", icon: "invoices", roles: ["DIRECTOR", "PROJECT_MANAGER", "ACCOUNTS"], ready: false },
   { href: "/admin", label: "Admin", icon: "admin", roles: ["DIRECTOR"], ready: true },

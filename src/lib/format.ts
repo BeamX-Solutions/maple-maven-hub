@@ -12,6 +12,15 @@ export function formatDate(d: Date): string {
   return dateFmt.format(d);
 }
 
+const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TZ,
+});
+
+/** 25 Jan 2027, 14:05 (WAT) */
+export function formatDateTime(d: Date): string {
+  return dateTimeFmt.format(d);
+}
+
 /** 25 Jan, for dates in the current year where the year is noise. */
 export function formatDayMonth(d: Date): string {
   return dayMonthFmt.format(d);

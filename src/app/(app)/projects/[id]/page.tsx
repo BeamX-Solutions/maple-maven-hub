@@ -99,7 +99,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
         <Suspense key={tab} fallback={<TabSkeleton />}>
           {tab === "overview" && <OverviewTab project={project} />}
           {tab === "phases" && <PhasesTab projectId={project.id} canPlan={can.planProject(user, project)} />}
-          {tab === "tasks" && <TasksTab projectId={project.id} user={user} />}
+          {tab === "tasks" && <TasksTab projectId={project.id} user={user} canPlan={can.planProject(user, project)} />}
           {tab === "expenses" && <ExpensesTab projectId={project.id} user={user} />}
           {tab === "invoices" && <InvoicesTab projectId={project.id} user={user} />}
         </Suspense>
