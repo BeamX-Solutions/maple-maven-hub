@@ -77,6 +77,18 @@ export const can = {
 //   any open state --(anyone allowed to approve it)--> REJECTED
 // Nobody approves their own expense.
 
+/**
+ * Expenses waiting on this actor's decision, matching decideExpense: a director signs off AWAITING_DIRECTOR ones and
+ * can also take first-line SUBMITTED ones; a PM (their projects) and accounts take SUBMITTED ones. Never their own.
+ * Null for site staff, who approve nothing.
+ */
+export function awaitingDecisionBy(actor: Actor): Prisma.ExpenseWhereInput | null {
+  const statuses: Expense["status"][] | null =
+    actor.role === "DIRECTOR" ? ["AWAITING_DIRECTOR", "SUBMITTED"] : actor.role === "SITE_STAFF" ? null : ["SUBMITTED"];
+  if (!statuses) return null;
+  return { AND: [expenseScope(actor), { status: { in: statuses }, submittedById: { not: actor.id } }] };
+}
+
 export type ApprovalOutcome =
   | { ok: true; nextStatus: Expense["status"] }
   | { ok: false; reason: string };

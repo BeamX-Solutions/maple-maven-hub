@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ExpenseStatus, Prisma, User } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
 import { FlagBadge, StatusBadge } from "@/components/status-badge";
 import { AlertIcon, CheckIcon, FolderIcon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { daysOverdue, EXPENSE_STATUS, formatDate, lagosToday, PROJECT_STATUS, TASK_STATUS } from "@/lib/format";
 import { formatNairaShort } from "@/lib/money";
-import { expenseScope, projectScope, taskScope } from "@/lib/permissions";
+import { awaitingDecisionBy, projectScope, taskScope } from "@/lib/permissions";
 import { approvedSpendByProject, budgetFigures } from "@/lib/projects";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -19,23 +19,13 @@ export default async function DashboardPage() {
 
 // ---------- Directors, PMs and accounts: everything in their scope, grouped by site ----------
 
-// Expenses each role can act on next (see decideExpense). Nobody approves their own.
-const ACTIONABLE: Record<Exclude<User["role"], "SITE_STAFF">, ExpenseStatus[]> = {
-  DIRECTOR: ["AWAITING_DIRECTOR", "SUBMITTED"],
-  PROJECT_MANAGER: ["SUBMITTED"],
-  ACCOUNTS: ["SUBMITTED"],
-};
-
 async function OfficeDashboard({ user }: { user: User }) {
   const today = lagosToday(new Date());
-  const role = user.role as keyof typeof ACTIONABLE;
 
   const overdueWhere: Prisma.TaskWhereInput = {
     AND: [taskScope(user), { status: { not: "DONE" }, dueDate: { lt: today.start } }],
   };
-  const awaitingWhere: Prisma.ExpenseWhereInput = {
-    AND: [expenseScope(user), { status: { in: ACTIONABLE[role] }, submittedById: { not: user.id } }],
-  };
+  const awaitingWhere: Prisma.ExpenseWhereInput = awaitingDecisionBy(user) ?? { id: "none" };
 
   const [projects, overdueCount, overdueTasks, awaitingCount, awaiting] = await Promise.all([
     db.project.findMany({
@@ -106,6 +96,7 @@ async function OfficeDashboard({ user }: { user: User }) {
             {awaiting.map((e) => (
               <AttentionRow
                 key={e.id}
+                href={`/expenses/${e.id}`}
                 title={`Approve expense: ${e.description}`}
                 sub={`${e.project.code} · ${formatNairaShort(e.amountKobo)} · logged by ${e.submittedBy.name}`}
                 badge={<StatusBadge meta={e.status === "AWAITING_DIRECTOR" ? EXPENSE_STATUS.AWAITING_DIRECTOR : { label: "Awaiting you", tone: "amber" }} />}
