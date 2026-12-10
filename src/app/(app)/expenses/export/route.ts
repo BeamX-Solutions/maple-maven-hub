@@ -2,10 +2,11 @@ import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { EXPENSE_STATUS, ROLE_LABEL, toDateInput } from "@/lib/format";
+import { csvResponse } from "@/lib/csv";
 import { koboToInput } from "@/lib/money";
 import { expenseWhere, readExpenseFilters } from "../filters";
 
-// CSV of the expense list (same filters), for accounts' own books: the brief swaps an accounting integration for this.
+// CSV of the expense list, with the same filters as the page.
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return new Response("Sign in first.", { status: 401 });
@@ -44,20 +45,5 @@ export async function GET(request: NextRequest) {
     ];
   });
 
-  // BOM so Excel reads UTF-8 (₦, accents); CRLF line ends per RFC 4180.
-  const csv = "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
-  const name = `expenses-${toDateInput(new Date())}.csv`;
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${name}"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
-}
-
-/** Quote a CSV cell. Text starting with = + - @ gets a leading ' so a spreadsheet won't run it as a formula. */
-function cell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) && !/^-?\d+(\.\d+)?$/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) || safe !== value ? `"${safe.replace(/"/g, '""')}"` : safe;
+  return csvResponse(`expenses-${toDateInput(new Date())}.csv`, [header, ...rows]);
 }

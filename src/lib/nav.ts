@@ -20,7 +20,7 @@ export const NAV: NavItem[] = [
   { href: "/projects", label: "Projects", icon: "projects", roles: ["DIRECTOR", "PROJECT_MANAGER", "ACCOUNTS"], ready: true },
   { href: "/tasks", label: "My tasks", icon: "tasks", roles: ALL, ready: true },
   { href: "/expenses", label: "Expenses", icon: "expenses", roles: ALL, ready: true },
-  { href: "/invoices", label: "Invoices", icon: "invoices", roles: ["DIRECTOR", "PROJECT_MANAGER", "ACCOUNTS"], ready: false },
+  { href: "/invoices", label: "Invoices", icon: "invoices", roles: ["DIRECTOR", "PROJECT_MANAGER", "ACCOUNTS"], ready: true },
   { href: "/admin", label: "Admin", icon: "admin", roles: ["DIRECTOR"], ready: true },
 ];
 
