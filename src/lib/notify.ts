@@ -2,106 +2,130 @@ import "server-only";
 import twilio from "twilio";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { sendEmail } from "./email";
+import { renderTemplate, WHATSAPP_TEMPLATES, type Message as Wording } from "./messages";
+import { NOTIFICATION_EVENTS, type NotificationEvent } from "./notify-events";
 
-// Events from the brief, with who is told and on which channel.
-export const NOTIFICATION_EVENTS = {
-  "task.assigned": { channels: ["WHATSAPP", "EMAIL"] }, // assignee
-  "task.due_tomorrow": { channels: ["WHATSAPP"] }, // assignee, PM
-  "task.overdue": { channels: ["WHATSAPP"] }, // assignee, PM
-  "expense.submitted": { channels: ["WHATSAPP", "EMAIL"] }, // approver
-  "expense.decided": { channels: ["WHATSAPP"] }, // submitter
-  "invoice.sent": { channels: ["EMAIL"] }, // client, accounts
-  "invoice.overdue": { channels: ["EMAIL"] }, // client, accounts
-  "site.weekly_summary": { channels: ["EMAIL"] }, // directors, PMs
-} as const;
-
-export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS;
+export { NOTIFICATION_EVENTS, type NotificationEvent };
 
 type Recipient = { userId?: string; phone?: string | null; email?: string | null };
 
 /** Email attachments (e.g. an invoice PDF). Sent but not stored in the notification log. */
 export type Attachment = { filename: string; content: Uint8Array; contentType: string };
 
-type Message = {
-  subject: string;
-  text: string;
-  whatsappContentSid?: string;
-  whatsappVars?: Record<string, string>;
+export type Message = Wording & {
   attachments?: Attachment[];
+  /**
+   * Makes a send happen once: if this event already went to this address with the same ref (and didn't fail),
+   * it is skipped. Scheduled jobs use it so a re-run on the same day sends nothing twice.
+   */
+  ref?: string;
 };
 
 /** `simulated`: no email provider is configured yet, so the message was only written to the server log. */
 export type Delivery = { channel: "WHATSAPP" | "EMAIL"; status: "SENT" | "FAILED"; error?: string; simulated?: boolean };
 
+export const whatsappEnabled = () => process.env.WHATSAPP_ENABLED === "true";
+
+/** The approved template's Content SID for an event, if one is configured. */
+export function whatsappTemplateSid(event: NotificationEvent): string | null {
+  const t = WHATSAPP_TEMPLATES[event];
+  return (t && process.env[t.envVar]?.trim()) || null;
+}
+
 /**
  * Sends an event to one recipient on each of its channels, logging every message.
- * WhatsApp business-initiated messages must use a Meta-approved template: `contentSid` + variables.
- * Until templates are approved (WHATSAPP_ENABLED=false), only email goes out.
+ * WhatsApp needs WHATSAPP_ENABLED=true and the event's approved template (see messages.ts); otherwise it's skipped.
  * Returns what happened on each channel it tried (none if the recipient has no address for it).
  */
 export async function notify(event: NotificationEvent, to: Recipient, message: Message): Promise<Delivery[]> {
   const deliveries: Delivery[] = [];
-  const { attachments, ...logged } = message;
-  for (const channel of NOTIFICATION_EVENTS[event].channels) {
-    const address = channel === "WHATSAPP" ? to.phone : to.email;
-    if (!address) continue;
-    if (channel === "WHATSAPP" && process.env.WHATSAPP_ENABLED !== "true") continue;
-
-    const log = await db.notification.create({
-      data: {
-        userId: to.userId,
-        toAddress: address,
-        channel,
-        event,
-        templateKey: message.whatsappContentSid,
-        payload: {
-          ...logged,
-          attachments: attachments?.map((a) => ({ filename: a.filename, bytes: a.content.byteLength })),
-        } as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    try {
-      const providerId =
-        channel === "WHATSAPP" ? await sendWhatsApp(address, message) : await sendEmail(address, message);
-      await db.notification.update({
-        where: { id: log.id },
-        data: { status: "SENT", providerId, sentAt: new Date() },
-      });
-      deliveries.push({ channel, status: "SENT", simulated: providerId === DEV_CONSOLE });
-    } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
-      await db.notification.update({ where: { id: log.id }, data: { status: "FAILED", error } });
-      deliveries.push({ channel, status: "FAILED", error });
-    }
+  const def: { channels: readonly Channel[]; fallback?: Channel } = NOTIFICATION_EVENTS[event];
+  for (const channel of def.channels) {
+    const d = await sendOn(channel, event, to, message);
+    if (d) deliveries.push(d);
+  }
+  if (def.fallback && !deliveries.some((d) => d.channel === "WHATSAPP" && d.status === "SENT")) {
+    const d = await sendOn(def.fallback, event, to, message);
+    if (d) deliveries.push(d);
   }
   return deliveries;
 }
 
-async function sendWhatsApp(
-  phone: string,
-  m: { text: string; whatsappContentSid?: string; whatsappVars?: Record<string, string> },
-): Promise<string> {
+type Channel = "WHATSAPP" | "EMAIL";
+
+/** One channel. Null when it isn't tried: no address, WhatsApp off or without a template, or already sent (ref). */
+async function sendOn(channel: Channel, event: NotificationEvent, to: Recipient, message: Message): Promise<Delivery | null> {
+  const { attachments, ...logged } = message;
+  const address = channel === "WHATSAPP" ? to.phone : to.email;
+  if (!address) return null;
+
+  let contentSid: string | null = null;
+  if (channel === "WHATSAPP") {
+    if (!whatsappEnabled()) return null;
+    contentSid = whatsappTemplateSid(event);
+    // Business-initiated free text is refused outside a 24-hour reply window, so without a template we don't try.
+    // The test message is the exception: it's meant for the Twilio sandbox, or a number that just wrote to us.
+    if (!contentSid && event !== "system.test") return null;
+  }
+
+  if (message.ref && (await alreadySent(event, channel, address, message.ref))) return null;
+
+  const log = await db.notification.create({
+    data: {
+      userId: to.userId,
+      toAddress: address,
+      channel,
+      event,
+      templateKey: contentSid,
+      payload: {
+        ...logged,
+        attachments: attachments?.map((a) => ({ filename: a.filename, bytes: a.content.byteLength })),
+      } as unknown as Prisma.InputJsonValue,
+    },
+  });
+
+  try {
+    let providerId: string;
+    let simulated = false;
+    if (channel === "WHATSAPP") {
+      providerId = await sendWhatsApp(address, contentSid, message);
+    } else {
+      const r = await sendEmail({ to: address, subject: message.subject, text: message.text, attachments });
+      providerId = r.id;
+      simulated = r.simulated;
+    }
+    await db.notification.update({ where: { id: log.id }, data: { status: "SENT", providerId, sentAt: new Date() } });
+    return { channel, status: "SENT", simulated };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    await db.notification.update({ where: { id: log.id }, data: { status: "FAILED", error } });
+    return { channel, status: "FAILED", error };
+  }
+}
+
+async function alreadySent(event: string, channel: Channel, toAddress: string, ref: string): Promise<boolean> {
+  const hit = await db.notification.findFirst({
+    where: { event, channel, toAddress, status: { not: "FAILED" }, payload: { path: ["ref"], equals: ref } },
+    select: { id: true },
+  });
+  return hit !== null;
+}
+
+async function sendWhatsApp(phone: string, contentSid: string | null, m: Message): Promise<string> {
   const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+  const vars = Object.fromEntries((m.whatsappVars ?? []).map((v, i) => [String(i + 1), v]));
   const msg = await client.messages.create({
     from: `whatsapp:${process.env.TWILIO_WHATSAPP_FROM}`,
     to: `whatsapp:${phone}`,
-    ...(m.whatsappContentSid
-      ? { contentSid: m.whatsappContentSid, contentVariables: JSON.stringify(m.whatsappVars ?? {}) }
-      : { body: m.text }), // free text only works inside a 24-hour customer-service window
-    statusCallback: process.env.APP_URL ? `${process.env.APP_URL}/api/webhooks/twilio` : undefined,
+    ...(contentSid ? { contentSid, contentVariables: JSON.stringify(vars) } : { body: m.text }),
+    statusCallback: process.env.APP_URL?.startsWith("https://") ? `${process.env.APP_URL}/api/webhooks/twilio` : undefined,
   });
   return msg.sid;
 }
 
-const DEV_CONSOLE = "dev-console";
-
-async function sendEmail(email: string, m: Message): Promise<string> {
-  // Provider to be chosen (Resend or SendGrid). Until then, log to the console in development.
-  if (!process.env.EMAIL_API_KEY) {
-    const files = m.attachments?.map((a) => `${a.filename} (${Math.round(a.content.byteLength / 1024)} KB)`).join(", ");
-    console.info(`[email:dev] to=${email} subject="${m.subject}"${files ? ` attachments=${files}` : ""}\n${m.text}`);
-    return DEV_CONSOLE;
-  }
-  throw new Error("Email provider not configured yet");
+/** What a WhatsApp template message will say, for previews. */
+export function previewWhatsApp(event: NotificationEvent, vars: string[]): string | null {
+  const t = WHATSAPP_TEMPLATES[event];
+  return t ? renderTemplate(t.body, vars) : null;
 }

@@ -109,6 +109,19 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   and returns per-channel results; without `EMAIL_API_KEY` an email is only logged and the page says nothing was sent.
   Overdue invoices show in the dashboard's "Needs your attention" for directors and accounts. Shared CSV helpers in `src/lib/csv.ts`.
   Numbering, figures, filters, validation and PDF checked in a rolled-back transaction.
+- Notifications: events in `src/lib/notify-events.ts`; all wording (email text + WhatsApp template bodies to submit to
+  Meta, with sample values) in `src/lib/messages.ts`. `notify()` sends WhatsApp only with WHATSAPP_ENABLED=true AND the
+  event's approved template SID (`WHATSAPP_TEMPLATE_*` env vars), never free text (except `system.test`). Events marked
+  `fallback: "EMAIL"` (due tomorrow, overdue, expense decided) go by email when WhatsApp didn't, so an email-only pilot
+  works. A `ref` on a message makes it send once per address (dedupe via the Notification payload). Email in
+  `src/lib/email.ts`: Resend or SendGrid over HTTP (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`); without a key it's
+  log-only. Twilio delivery callbacks: `/api/webhooks/twilio` (signature-checked; only set when APP_URL is https).
+  Scheduled jobs (`vercel.json`, 06:00 UTC = 07:00 Lagos; `/api/cron/*`, Bearer `CRON_SECRET`): daily = one digest per
+  person of tasks due tomorrow and tasks that became overdue yesterday (assignee + the project's PM), invoices 1/7/14/30
+  days late to accounts (directors if no accounts), and to clients only if setting `invoice_client_reminders` = "on";
+  Mondays = weekly summary email (directors: all live projects by site + invoices; PMs: theirs). Admin › Notifications
+  (`/admin/notifications`, director): setup checklist, template texts, send-yourself-a-test, run jobs now, message log.
+  Email adapters, fallback, dedupe, both jobs and the webhook checked against the DB (test rows deleted after).
 - `getCurrentUser` awaits `connection()`: link prefetches expose cookies early and Supabase reads the clock, which
   Cache Components forbids before request-time work. `/` redirects to /dashboard in `next.config.ts`. Shared helpers: `src/lib/projects.ts`
   (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
@@ -116,15 +129,16 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   expense detail, and every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases committed (5dce48c); tasks committed (9a10014); expenses committed (7a14c1e); invoices uncommitted. Commit only when the user asks.
+- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases committed (5dce48c); tasks committed (9a10014); expenses committed (7a14c1e); invoices committed (6454dc0); notifications uncommitted. Commit only when the user asks.
 
 ## Next steps
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
-2. All five features' screens are built. Invoice emails need the email provider (Resend or SendGrid) chosen and
-   wired into `sendEmail` in `notify.ts`, with PDF attachments.
-3. Next: notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
+2. All five features are built. To switch notifications on: choose Resend or SendGrid, verify the domain, set
+   `EMAIL_PROVIDER`/`EMAIL_API_KEY`/`EMAIL_FROM`; submit the five WhatsApp templates (Admin › Notifications shows them)
+   and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
+3. Next: data import (where existing records live is still an open question), deploy to Vercel, pilot prep.
 
 ## Open questions (placeholders in code until answered)
 
@@ -136,6 +150,8 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   settings), VAT rate (placeholder 7.5%), numbering (placeholder `MMD-2026-0001`), default payment terms (placeholder 30 days)
 - WhatsApp business number and Meta Business account owner. Verification should start ASAP: it gates notifications.
 - Where existing records live, and how much history to import
+- Email provider (Resend or SendGrid) and the sending domain
+- Whether clients get automatic overdue reminders (`invoice_client_reminders`, off by default)
 - Which site pilots
 - Budget and launch sign-off
 
