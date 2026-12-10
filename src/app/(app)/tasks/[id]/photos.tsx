@@ -3,29 +3,10 @@
 import { useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertIcon, PlusIcon, TrashIcon } from "@/components/icons";
-import { supabaseBrowser } from "@/lib/supabase/browser";
+import { uploadImage } from "@/lib/image-upload";
 import { deleteTaskPhoto, finishTaskPhoto, startTaskPhoto } from "../actions";
 
 export type PhotoView = { id: string; url: string | null; fileName: string; caption: string; canDelete: boolean };
-
-const MAX_SIDE = 2000; // px: plenty for site photos, and a fraction of the data on mobile networks
-
-/** Shrink a phone photo to at most 2000 px as JPEG before upload. Falls back to the original if the browser can't. */
-async function shrink(file: File): Promise<{ blob: Blob; type: string }> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.type === "image/jpeg" && file.size < 1_500_000) return { blob: file, type: file.type };
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    return blob ? { blob, type: "image/jpeg" } : { blob: file, type: file.type };
-  } catch {
-    return { blob: file, type: file.type }; // e.g. HEIC in a browser that can't decode it: the bucket accepts it as is
-  }
-}
 
 export function TaskPhotos({ taskId, photos, canAdd }: { taskId: string; photos: PhotoView[]; canAdd: boolean }) {
   const [progress, setProgress] = useState<string | null>(null);
@@ -37,20 +18,12 @@ export function TaskPhotos({ taskId, photos, canAdd }: { taskId: string; photos:
     const list = [...files];
     for (const [i, file] of list.entries()) {
       setProgress(list.length > 1 ? `Uploading ${i + 1} of ${list.length}…` : "Uploading…");
-      const { blob, type } = await shrink(file);
-      const ticket = await startTaskPhoto(taskId, { mimeType: type, sizeBytes: blob.size });
-      if (!ticket.ok) {
-        setError(ticket.error);
+      const uploaded = await uploadImage(file, (meta) => startTaskPhoto(taskId, meta));
+      if (!uploaded.ok) {
+        setError(uploaded.error);
         break;
       }
-      const { error: uploadError } = await supabaseBrowser()
-        .storage.from("attachments")
-        .uploadToSignedUrl(ticket.path, ticket.token, blob, { contentType: type });
-      if (uploadError) {
-        setError("The upload failed. Check your connection and try again.");
-        break;
-      }
-      const done = await finishTaskPhoto(taskId, { path: ticket.path, fileName: file.name });
+      const done = await finishTaskPhoto(taskId, { path: uploaded.path, fileName: file.name });
       if (!done.ok) {
         setError(done.error ?? "The photo couldn't be saved.");
         break;

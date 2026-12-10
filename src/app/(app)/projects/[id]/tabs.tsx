@@ -259,10 +259,16 @@ export async function ExpensesTab({ projectId, user }: { projectId: string; user
 
   return (
     <>
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
+        <Link href={`/expenses?project=${projectId}`} className="btn btn-ghost btn-sm">
+          All expenses for this project
+        </Link>
+      </div>
       <ul className="card p-0!">
         {expenses.map((e) => (
           <PreviewRow
             key={e.id}
+            href={`/expenses/${e.id}`}
             title={e.description}
             sub={`${e.submittedBy.name} · ${e.category.name} · ${formatDate(e.spentOn)}`}
             right={

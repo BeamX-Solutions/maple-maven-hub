@@ -18,7 +18,16 @@ export type FilterSelect = {
  * filtering. Dropdowns apply on change; search applies on Enter. Re-mount it with a `key` built from the
  * current values so it follows back/forward and "clear filters" links.
  */
-export function UrlFilters({ search, selects }: { search: { value: string; placeholder: string; label: string }; selects: FilterSelect[] }) {
+export function UrlFilters({
+  search,
+  selects,
+  keep = {},
+}: {
+  search: { value: string; placeholder: string; label: string };
+  selects: FilterSelect[];
+  /** Other query values to carry along unchanged (e.g. a toggle shown outside the bar). */
+  keep?: Record<string, string>;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const formRef = useRef<HTMLFormElement>(null);
@@ -46,6 +55,9 @@ export function UrlFilters({ search, selects }: { search: { value: string; place
       style={{ "--filter-cols": `1fr repeat(${selects.length}, minmax(0, 175px))` } as React.CSSProperties}
       className={`mb-5 grid grid-cols-1 gap-2.5 transition-opacity md:grid-cols-(--filter-cols) md:items-center ${pending ? "opacity-60" : ""}`}
     >
+      {Object.entries(keep).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <label className="relative">
         <span className="sr-only">{search.label}</span>
         <SearchIcon className="icon icon-sm pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
