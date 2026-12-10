@@ -36,6 +36,13 @@ export function nairaToKobo(input: string): bigint {
   return BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
 }
 
+/** Kobo as a plain naira string for a form field: 4200000000n → "42000000.00". Exact, no float rounding. */
+export function koboToInput(kobo: bigint): string {
+  const sign = kobo < 0n ? "-" : "";
+  const abs = kobo < 0n ? -kobo : kobo;
+  return `${sign}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}`;
+}
+
 /** VAT on a net amount, rounded half-up to the nearest kobo. rateBp: 750 = 7.5%. */
 export function vatKobo(netKobo: bigint, rateBp: number): bigint {
   return (netKobo * BigInt(rateBp) + 5000n) / 10000n;

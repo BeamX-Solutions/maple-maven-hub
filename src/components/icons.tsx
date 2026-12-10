@@ -94,3 +94,4 @@ export const SearchIcon = svg(
 );
 export const DotIcon = svg(<circle cx="12" cy="12" r="3" />);
 export const RingIcon = svg(<circle cx="12" cy="12" r="9" />);
+export const PlusIcon = svg(<path d="M12 5v14M5 12h14" />);

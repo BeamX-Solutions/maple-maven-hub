@@ -138,8 +138,9 @@
   }
   .textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.5; }
   .input:focus, .select:focus, .textarea:focus { outline: 2px solid var(--color-accent-strong); outline-offset: 1px; border-color: var(--color-accent-strong); }
-  .input.has-error, .select.has-error { border-color: var(--color-red-fg); }
-  .input:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; }
+  .input.has-error, .select.has-error, [aria-invalid="true"]:is(.input, .select, .textarea) { border-color: var(--color-red-fg); }
+  [aria-invalid="true"]:is(.input, .select, .textarea):focus { outline-color: var(--color-red-fg); }
+  :is(.input, .select, .textarea):disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; opacity: 1; }
   .input-suffix-btn {
     position: absolute; right: 2px; top: 2px; width: 42px; height: 42px;
     display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--color-muted);

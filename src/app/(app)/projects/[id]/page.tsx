@@ -66,9 +66,9 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge meta={PROJECT_STATUS[project.status]} />
             {can.planProject(user, project) && (
-              <button className="btn btn-secondary btn-sm" disabled title="Edit project is in the next build round">
-                Edit <span className="tag h-5!">Soon</span>
-              </button>
+              <Link href={`/projects/${project.id}/edit`} className="btn btn-secondary btn-sm">
+                Edit
+              </Link>
             )}
           </div>
         </div>

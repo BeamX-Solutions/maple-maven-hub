@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { Prisma, ProjectStatus } from "@prisma/client";
 import { StatusBadge } from "@/components/status-badge";
-import { FolderIcon, SearchIcon } from "@/components/icons";
+import { FolderIcon, PlusIcon, SearchIcon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PROJECT_STATUS } from "@/lib/format";
@@ -69,9 +69,10 @@ export default async function ProjectsPage(props: PageProps<"/projects">) {
           )}
         </div>
         {can.createProject(user) && (
-          <button className="btn btn-primary btn-sm" disabled title="Create project is in the next build round">
-            New project <span className="tag h-5! border-current!">Soon</span>
-          </button>
+          <Link href="/projects/new" className="btn btn-primary btn-sm">
+            <PlusIcon className="icon icon-sm" />
+            New project
+          </Link>
         )}
       </div>
 
@@ -106,7 +107,9 @@ export default async function ProjectsPage(props: PageProps<"/projects">) {
               <p className="text-sm">
                 {user.role === "PROJECT_MANAGER"
                   ? "Projects you manage will appear here once a director creates them."
-                  : "Projects will appear here once a director creates them."}
+                  : can.createProject(user)
+                    ? "Create the first one with “New project”."
+                    : "Projects will appear here once a director creates them."}
               </p>
             </>
           )}
