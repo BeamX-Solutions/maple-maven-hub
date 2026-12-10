@@ -74,20 +74,26 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   Supabase login) and shows a one-time link to send on WhatsApp/copy. The link opens `/auth/accept`, which only uses
   the token on a button press (WhatsApp link previews would burn a GET), then `/account/password?welcome=1`.
   Needs `SUPABASE_SERVICE_ROLE_KEY` in `.env` (`src/lib/supabase/admin.ts`, server only); without it the page explains
-  how to add it. Phones stored as E.164 via `src/lib/phone.ts`. Shared helpers: `src/lib/projects.ts`
+  how to add it. Phones stored as E.164 via `src/lib/phone.ts`.
+- Phases & milestones planner at `/projects/[id]/phases` (director or the project's PM; no design, built from the
+  detail tab's look): add/edit/reorder/delete phases (dates optional), add/edit/delete milestones, tick done. Deleting a
+  phase cascades its milestones and detaches its tasks. Planners can also tick milestones on the project's Phases tab.
+  Loader `phases/data.ts` (`loadPhases`, `phaseStates`), actions `phases/actions.ts`.
+- `getCurrentUser` awaits `connection()`: link prefetches expose cookies early and Supabase reads the clock, which
+  Cache Components forbids before request-time work. `/` redirects to /dashboard in `next.config.ts`. Shared helpers: `src/lib/projects.ts`
   (`approvedSpendByProject`, `budgetFigures`), `invoiceTotals`/`lineKobo` in `money.ts`, `formatMonthRange` in `format.ts`.
-- Designs still missing from the folder: create/edit project, phases & milestones, task list/detail, create/edit task, and
+- Designs still missing from the folder (create/edit project, phases and People were built without one): task list/detail, create/edit task, and
   every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People is uncommitted. Commit only when the user asks.
+- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases planner uncommitted. Commit only when the user asks.
 
 ## Next steps
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
 2. Create a private Supabase Storage bucket for attachments (receipts, site photos).
-3. Projects (list, detail, create/edit) and People are built. Next: phases & milestones editing, task list/detail, create/edit task.
+3. Projects (list, detail, create/edit, phases) and People are built. Next: tasks (list, detail with comments/photos, create/edit).
 4. Then expenses (approval flow using `decideExpense` + the `director_approval_limit_kobo` setting), invoices (PDF), notifications + scheduled jobs (due tomorrow, overdue, weekly summary).
 
 ## Open questions (placeholders in code until answered)
