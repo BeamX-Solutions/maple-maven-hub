@@ -3,14 +3,13 @@
 
 import type { Project, User } from "@prisma/client";
 import { FlagBadge, StatusBadge } from "@/components/status-badge";
-import { CheckIcon, DotIcon, RingIcon } from "@/components/icons";
+import Link from "next/link";
+import { CheckIcon, DotIcon, PencilIcon, RingIcon } from "@/components/icons";
 import { db } from "@/lib/db";
 import {
   daysOverdue,
   EXPENSE_STATUS,
   formatDate,
-  formatDayMonth,
-  formatMonthRange,
   INVOICE_STATUS,
   lagosToday,
   TASK_STATUS,
@@ -18,6 +17,8 @@ import {
 import { formatNaira, formatNairaShort, invoiceTotals } from "@/lib/money";
 import { expenseScope, invoiceScope, taskScope } from "@/lib/permissions";
 import { approvedSpendByProject, budgetFigures } from "@/lib/projects";
+import { loadPhases, phaseStates } from "./phases/data";
+import { MilestoneDate, MilestoneToggle } from "./phases/planner";
 
 const LIST_LIMIT = 15;
 
@@ -74,71 +75,80 @@ function BudgetFigure({ label, value, title, warn = false }: { label: string; va
 
 // ---------- Phases & milestones ----------
 
-export async function PhasesTab({ projectId }: { projectId: string }) {
-  const phases = await db.phase.findMany({
-    where: { projectId },
-    orderBy: { order: "asc" },
-    include: { milestones: { orderBy: { dueDate: "asc" } } },
-  });
+export async function PhasesTab({ projectId, canPlan }: { projectId: string; canPlan: boolean }) {
+  const phases = await loadPhases(projectId);
+  const planHref = `/projects/${projectId}/phases`;
   if (phases.length === 0) {
-    return <Empty title="No phases yet" body="Phases and milestones will appear here once the project is planned." />;
+    return (
+      <div className="card empty-state">
+        <h3>No phases yet</h3>
+        <p className="text-sm">
+          {canPlan
+            ? "Break the project into phases and add the milestones that mark progress."
+            : "Phases and milestones will appear here once the project is planned."}
+        </p>
+        {canPlan && (
+          <Link href={planHref} className="btn btn-primary btn-sm mt-4">
+            Plan phases
+          </Link>
+        )}
+      </div>
+    );
   }
 
-  const now = new Date();
-  const today = lagosToday(now).start;
-  // A phase is done when it has milestones and all are complete. The first phase that isn't done is current.
-  const isDone = (p: (typeof phases)[number]) => p.milestones.length > 0 && p.milestones.every((m) => m.completedAt);
-  const currentId = phases.find((p) => !isDone(p))?.id;
-
+  const states = phaseStates(phases);
   return (
-    <ol className="card">
-      {phases.map((phase) => {
-        const done = isDone(phase);
-        const state = done ? "is-done" : phase.id === currentId ? "is-current" : "";
-        const range = formatMonthRange(phase.startDate, phase.endDate);
-        return (
-          <li key={phase.id} className="phase-item">
-            <div className="mb-2.5 flex items-center gap-2.5">
-              <span className={`phase-dot ${state}`} aria-hidden="true">
-                {done ? <CheckIcon className="icon icon-sm" /> : state ? <DotIcon className="icon icon-sm" /> : <RingIcon className="icon icon-sm" />}
-              </span>
-              <h3 className="flex-1 text-[14.5px]">
-                {phase.name}
-                <span className="sr-only">{done ? " (done)" : state ? " (current)" : ""}</span>
-              </h3>
-              {range && <span className="text-xs whitespace-nowrap text-muted">{range}</span>}
-            </div>
-            {phase.milestones.length === 0 ? (
-              <p className="milestone-row text-muted">No milestones in this phase yet.</p>
-            ) : (
-              <ul>
-                {phase.milestones.map((m) => {
-                  const overdue = !m.completedAt && m.dueDate < today;
-                  return (
+    <>
+      {canPlan && (
+        <div className="mb-3 flex justify-end">
+          <Link href={planHref} className="btn btn-secondary btn-sm">
+            <PencilIcon className="icon icon-sm" />
+            Edit phases & milestones
+          </Link>
+        </div>
+      )}
+      <ol className="card">
+        {phases.map((phase) => {
+          const state = states.get(phase.id);
+          return (
+            <li key={phase.id} className="phase-item">
+              <div className="mb-2.5 flex items-center gap-2.5">
+                <span className={`phase-dot ${state === "done" ? "is-done" : state === "current" ? "is-current" : ""}`} aria-hidden="true">
+                  {state === "done" ? <CheckIcon className="icon icon-sm" /> : state === "current" ? <DotIcon className="icon icon-sm" /> : <RingIcon className="icon icon-sm" />}
+                </span>
+                <h3 className="flex-1 text-[14.5px]">
+                  {phase.name}
+                  <span className="sr-only">{state === "done" ? " (done)" : state === "current" ? " (current)" : ""}</span>
+                </h3>
+                {phase.rangeLabel && <span className="text-xs whitespace-nowrap text-muted">{phase.rangeLabel}</span>}
+              </div>
+              {phase.milestones.length === 0 ? (
+                <p className="milestone-row text-muted">No milestones in this phase yet.</p>
+              ) : (
+                <ul>
+                  {phase.milestones.map((m) => (
                     <li key={m.id} className="milestone-row">
-                      <span className={`milestone-check ${m.completedAt ? "is-done" : ""}`} aria-hidden="true">
-                        {m.completedAt && <CheckIcon className="icon h-[11px]! w-[11px]!" />}
-                      </span>
+                      {canPlan ? (
+                        <MilestoneToggle projectId={projectId} milestoneId={m.id} name={m.name} done={!!m.doneLabel} />
+                      ) : (
+                        <span className={`milestone-check ${m.doneLabel ? "is-done" : ""}`} aria-hidden="true">
+                          {m.doneLabel && <CheckIcon className="icon h-[11px]! w-[11px]!" />}
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1">
                         {m.name}
-                        {m.completedAt && <span className="sr-only"> (done)</span>}
+                        {m.doneLabel && !canPlan && <span className="sr-only"> (done)</span>}
                       </span>
-                      {m.completedAt ? (
-                        <span className="text-xs whitespace-nowrap text-muted">Done {formatDate(m.completedAt)}</span>
-                      ) : overdue ? (
-                        <span className="badge badge-red flex-none">Overdue · was {formatDayMonth(m.dueDate)}</span>
-                      ) : (
-                        <span className="text-xs whitespace-nowrap text-muted">Due {formatDate(m.dueDate)}</span>
-                      )}
+                      <MilestoneDate milestone={m} />
                     </li>
-                  );
-                })}
-              </ul>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 

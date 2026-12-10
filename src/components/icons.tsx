@@ -95,3 +95,9 @@ export const SearchIcon = svg(
 export const DotIcon = svg(<circle cx="12" cy="12" r="3" />);
 export const RingIcon = svg(<circle cx="12" cy="12" r="9" />);
 export const PlusIcon = svg(<path d="M12 5v14M5 12h14" />);
+export const ArrowUpIcon = svg(<path d="M12 19V5M6 11l6-6 6 6" />);
+export const ArrowDownIcon = svg(<path d="M12 5v14M18 13l-6 6-6-6" />);
+export const PencilIcon = svg(<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" />);
+export const TrashIcon = svg(
+  <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />,
+);

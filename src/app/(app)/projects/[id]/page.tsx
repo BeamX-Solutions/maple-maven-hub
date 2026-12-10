@@ -98,7 +98,7 @@ export default async function ProjectPage(props: PageProps<"/projects/[id]">) {
       <section className="pt-5" aria-label={tabs.find((t) => t.key === tab)?.label}>
         <Suspense key={tab} fallback={<TabSkeleton />}>
           {tab === "overview" && <OverviewTab project={project} />}
-          {tab === "phases" && <PhasesTab projectId={project.id} />}
+          {tab === "phases" && <PhasesTab projectId={project.id} canPlan={can.planProject(user, project)} />}
           {tab === "tasks" && <TasksTab projectId={project.id} user={user} />}
           {tab === "expenses" && <ExpensesTab projectId={project.id} user={user} />}
           {tab === "invoices" && <InvoicesTab projectId={project.id} user={user} />}
