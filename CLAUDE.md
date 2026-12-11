@@ -129,16 +129,20 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   expense detail, and every round-2 screen except expense list and log expense (index links to them but the files were never saved).
 - Verified: typecheck, lint and `next build` pass; login page checked at 1280px and 360px. Project queries checked on sample
   data in a rolled-back transaction. Dashboard and project screens not yet seen in a browser with data (needs a login).
-- Git: foundation committed on branch `build/foundation` (2cf8084); project form committed (10552de); People committed (0622942); phases committed (5dce48c); tasks committed (9a10014); expenses committed (7a14c1e); invoices committed (6454dc0); notifications uncommitted. Commit only when the user asks.
+- Git: everything up to deploy prep is committed on `main` and pushed to https://github.com/BeamX-Solutions/maple-maven-hub
+  (`origin`). Work goes straight to `main`; no pull requests, no feature branches. Commit only when the user asks.
+  No Claude/Anthropic co-author trailers in commit messages.
 
 ## Next steps
 
-1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` (and the Vercel URL later),
+1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` and `https://maple-maven-hub.vercel.app/auth/confirm`,
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
 2. All five features are built. To switch notifications on: choose Resend or SendGrid, verify the domain, set
    `EMAIL_PROVIDER`/`EMAIL_API_KEY`/`EMAIL_FROM`; submit the five WhatsApp templates (Admin › Notifications shows them)
    and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
-3. Next: data import (where existing records live is still an open question), deploy to Vercel, pilot prep.
+3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
+   Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
+4. Next: data import (where existing records live is still an open question), pilot prep.
 
 ## Open questions (placeholders in code until answered)
 
