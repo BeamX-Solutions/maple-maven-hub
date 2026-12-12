@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# test-data scripts: passwords of the test logins
+scripts/test-data/.accounts.tsv

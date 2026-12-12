@@ -142,6 +142,11 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
    and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
 3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
    Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
+   Test data (live DB, added 11–12 Dec 2026): four `@example.com` test people, one per role, and project `TEST-001`.
+   Scripts in `scripts/test-data/`: `npm run testdata:accounts | testdata:seed | testdata:check | testdata:remove [-- --users]`.
+   `testdata:check` signs in as each role and opens every page (live site by default, or pass a URL): access, scope,
+   crashes and what each role sees; 184 checks, all passing on 12 Dec. Passwords in `scripts/test-data/.accounts.tsv`
+   (gitignored). Remove the test data before launch and before switching email on.
 4. Next: data import (where existing records live is still an open question), pilot prep.
 
 ## Open questions (placeholders in code until answered)

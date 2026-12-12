@@ -10,6 +10,10 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "testdata:accounts": "tsx --env-file=.env scripts/test-data/create-accounts.ts",
+    "testdata:seed": "tsx --env-file=.env scripts/test-data/seed-project.ts",
+    "testdata:check": "tsx --env-file=.env scripts/test-data/role-check.ts",
+    "testdata:remove": "tsx --env-file=.env scripts/test-data/remove.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
