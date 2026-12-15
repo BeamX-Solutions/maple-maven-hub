@@ -114,7 +114,9 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   event's approved template SID (`WHATSAPP_TEMPLATE_*` env vars), never free text (except `system.test`). Events marked
   `fallback: "EMAIL"` (due tomorrow, overdue, expense decided) go by email when WhatsApp didn't, so an email-only pilot
   works. A `ref` on a message makes it send once per address (dedupe via the Notification payload). Email in
-  `src/lib/email.ts`: Resend or SendGrid over HTTP (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`); without a key it's
+  `src/lib/email.ts`: Resend or SendGrid over HTTP (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`). Every email is sent as
+  plain text plus branded HTML built from that text by `src/lib/email-html.ts` (a link alone on a line becomes a button, "• " lines a
+  list, ALL-CAPS lines headings; logo inline via CID from `email-logo.ts`), so wording stays plain text. Without a key it's
   log-only. Twilio delivery callbacks: `/api/webhooks/twilio` (signature-checked; only set when APP_URL is https).
   Scheduled jobs (`vercel.json`, 06:00 UTC = 07:00 Lagos; `/api/cron/*`, Bearer `CRON_SECRET`): daily = one digest per
   person of tasks due tomorrow and tasks that became overdue yesterday (assignee + the project's PM), invoices 1/7/14/30
@@ -137,12 +139,12 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
 
 1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` and `https://maple-maven-hub.vercel.app/auth/confirm`,
    or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
-2. All five features are built. To switch notifications on: choose Resend or SendGrid, verify the domain, set
+2. All five features are built. To switch notifications on: verify the sending domain in Resend (chosen 15 Dec 2026), set
    `EMAIL_PROVIDER`/`EMAIL_API_KEY`/`EMAIL_FROM`; submit the five WhatsApp templates (Admin › Notifications shows them)
    and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
 3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
    Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
-   Test data (live DB, added 11–12 Dec 2026): four `@example.com` test people, one per role, and project `TEST-001`.
+   Test data (four `@example.com` people, project `TEST-001`) was removed from the live DB on 15 Dec 2026; only the first director remains.
    Scripts in `scripts/test-data/`: `npm run testdata:accounts | testdata:seed | testdata:check | testdata:remove [-- --users]`.
    `testdata:check` signs in as each role and opens every page (live site by default, or pass a URL): access, scope,
    crashes and what each role sees; 184 checks, all passing on 12 Dec. Passwords in `scripts/test-data/.accounts.tsv`
@@ -159,7 +161,7 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   settings), VAT rate (placeholder 7.5%), numbering (placeholder `MMD-2026-0001`), default payment terms (placeholder 30 days)
 - WhatsApp business number and Meta Business account owner. Verification should start ASAP: it gates notifications.
 - Where existing records live, and how much history to import
-- Email provider (Resend or SendGrid) and the sending domain
+- Email: decided 15 Dec 2026 — Resend, from notifications@maplemavendesigns.com, EMAIL_REPLY_TO is temporarily a developer's own address for testing; set it back to accounts@maplemavendesigns.com before the pilot
 - Whether clients get automatic overdue reminders (`invoice_client_reminders`, off by default)
 - Which site pilots
 - Budget and launch sign-off

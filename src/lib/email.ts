@@ -1,6 +1,9 @@
 import "server-only";
+import { EMAIL_LOGO } from "./email-logo";
+import { LOGO_CID, renderEmailHtml } from "./email-html";
 
 // Email through Resend or SendGrid, chosen by EMAIL_PROVIDER. Both are called over HTTP, so no SDK is needed.
+// Each email goes as plain text plus the branded HTML version (email-html.ts), with the logo as an inline image.
 // With no EMAIL_API_KEY the message is printed to the server log instead (development, or before a provider is chosen).
 
 export type Email = {
@@ -36,6 +39,7 @@ export async function sendEmail(m: Email): Promise<EmailResult> {
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
 async function viaResend(key: string, from: string, replyTo: string | undefined, m: Email): Promise<string> {
+  const files = (m.attachments ?? []).map((a) => ({ filename: a.filename, content: b64(a.content), content_type: a.contentType }));
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -44,8 +48,9 @@ async function viaResend(key: string, from: string, replyTo: string | undefined,
       to: [m.to],
       subject: m.subject,
       text: m.text,
+      html: renderEmailHtml(m.subject, m.text),
       reply_to: replyTo,
-      attachments: m.attachments?.map((a) => ({ filename: a.filename, content: b64(a.content), content_type: a.contentType })),
+      attachments: [...files, { filename: "logo.png", content: EMAIL_LOGO.base64, content_type: "image/png", content_id: LOGO_CID }],
     }),
     signal: AbortSignal.timeout(20_000),
   });
@@ -63,8 +68,14 @@ async function viaSendGrid(key: string, from: string, replyTo: string | undefine
       from: parseAddress(from),
       reply_to: replyTo ? parseAddress(replyTo) : undefined,
       subject: m.subject,
-      content: [{ type: "text/plain", value: m.text }],
-      attachments: m.attachments?.map((a) => ({ content: b64(a.content), filename: a.filename, type: a.contentType, disposition: "attachment" })),
+      content: [
+        { type: "text/plain", value: m.text },
+        { type: "text/html", value: renderEmailHtml(m.subject, m.text) },
+      ],
+      attachments: [
+        ...(m.attachments ?? []).map((a) => ({ content: b64(a.content), filename: a.filename, type: a.contentType, disposition: "attachment" })),
+        { content: EMAIL_LOGO.base64, filename: "logo.png", type: "image/png", disposition: "inline", content_id: LOGO_CID },
+      ],
     }),
     signal: AbortSignal.timeout(20_000),
   });
