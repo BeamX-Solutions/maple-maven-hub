@@ -34,7 +34,10 @@ export default async function AcceptPage({ searchParams }: PageProps<"/auth/acce
                   Continue
                 </button>
               </form>
-              <p className="mt-5.5 text-[12.5px] text-muted">This link works once. If it has expired, ask a director for a new one.</p>
+              <p className="mt-5.5 text-[12.5px] text-muted">
+                This link works once. If it has expired,{" "}
+                {isInvite ? "ask a director for a new one." : "ask for a new one from the sign-in page, or ask a director."}
+              </p>
             </>
           ) : (
             <>

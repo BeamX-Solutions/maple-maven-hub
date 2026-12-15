@@ -137,8 +137,9 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
 
 ## Next steps
 
-1. Supabase: Authentication → URL Configuration must allow `http://localhost:3000/auth/confirm` and `https://maple-maven-hub.vercel.app/auth/confirm`,
-   or reset links fail. Built-in email sending is heavily rate-limited; set up custom SMTP with the email provider.
+1. Supabase: custom SMTP via Resend and the branded reset template (`supabase/templates/`, links to /auth/accept) are set up
+   in the dashboard by hand. Authentication → URL Configuration must have Site URL = the Vercel URL and allow `http://localhost:3000/auth/confirm` and `https://maple-maven-hub.vercel.app/auth/confirm`,
+   or reset links fail.
 2. All five features are built. To switch notifications on: verify the sending domain in Resend (chosen 15 Dec 2026), set
    `EMAIL_PROVIDER`/`EMAIL_API_KEY`/`EMAIL_FROM`; submit the five WhatsApp templates (Admin › Notifications shows them)
    and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
