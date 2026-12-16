@@ -63,7 +63,10 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   (`gold`: rules/borders only, too light for text), deeper gold `#7D5F41` (`accent-strong`) for buttons and gold text,
   charcoal `#1F2937`, grey `#4B5563`, teal `#3D7A78` as the "in progress" status colour. Letterhead touches: `.eyebrow`
   (spaced gold capitals), `.tagline` ("Designing Dreams, One Space at a Time", italic serif), `.gold-rule`. Emails,
-  the reset template and the invoice PDF use the same palette (the PDF uses Helvetica/Times: standard fonts only).
+  the reset template and the invoice PDF use the same palette. **Only these two fonts, everywhere** (the user's rule):
+  no monospace or system font stacks (`--font-mono` points at Poppins); emails load both from Google Fonts with only
+  generic fallbacks; the PDF embeds Poppins Regular/SemiBold and Playfair Bold/Italic via `@pdf-lib/fontkit`
+  (base64 in `src/lib/pdf/fonts.ts`). Neither font has ₦ or Yoruba dotted letters, so the PDF prints "NGN" and strips accents.
 - Pages: `/login` (show-password, forgot-password email), `/auth/confirm` (email link → session), `(app)` route group with
   the shell (`(app)/layout.tsx` + `shell-frame.tsx`), `/dashboard` (office roles: stats, needs-attention, projects by site;
   site staff: tasks overdue / due today), `/account/password`.

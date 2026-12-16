@@ -11,8 +11,8 @@
 
 export const LOGO_CID = "mmd-logo";
 
-// Brand colours and fonts (maplemavendesigns.com, letterhead). Most mail apps can't load web fonts, so each stack
-// falls back to a close system font.
+// Brand colours and fonts (maplemavendesigns.com, letterhead): Poppins for text, Playfair Display for the tagline.
+// The fonts load from Google Fonts where the mail app allows it (Apple Mail, iOS); others use their default.
 const C = {
   bg: "#f9fafb",
   card: "#ffffff",
@@ -25,8 +25,9 @@ const C = {
   button: "#7d5f41",
   red: "#b42318",
 };
-const FONT = "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const SERIF = "'Playfair Display', Georgia, 'Times New Roman', serif";
+const FONT = "Poppins, sans-serif";
+const SERIF = "'Playfair Display', serif";
+const FONT_LINK = `<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">`;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const URL_ONLY = /^\s*(https?:\/\/\S+)\s*$/;
@@ -124,7 +125,7 @@ export function renderEmailHtml(subject: string, text: string): string {
   const body = blocks.map(renderBlock).filter(Boolean).join("\n");
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title></head>
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">${FONT_LINK}<title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg};-webkit-text-size-adjust:100%;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader(text))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.bg};"><tr><td align="center" style="padding:28px 12px;">

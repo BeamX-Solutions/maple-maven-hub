@@ -39,9 +39,10 @@
   --color-green-bg: oklch(94% 0.05 150);
   --color-green-fg: oklch(38% 0.13 150);
 
-  --font-sans: var(--font-poppins), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: var(--font-poppins), sans-serif;
+  --font-display: var(--font-playfair), serif;
+  /* Only the two brand fonts: no monospace font. */
+  --font-mono: var(--font-poppins), sans-serif;
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -66,6 +67,7 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
+  h4 { font-family: var(--font-display); }
   /* Headings in Playfair Display, as on the website. */
   h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.005em; }
   p { text-wrap: pretty; }

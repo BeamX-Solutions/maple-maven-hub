@@ -1,6 +1,8 @@
 import "server-only";
-import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { formatDate } from "../format";
+import { PLAYFAIR_BOLD, PLAYFAIR_ITALIC, POPPINS_REGULAR, POPPINS_SEMIBOLD } from "./fonts";
 import { LOGO_PNG_BASE64 } from "./logo";
 
 export type InvoicePdfData = {
@@ -48,7 +50,7 @@ const COL_PRICE_R = 430;
 const COL_AMT_R = W - M;
 const DESC_W = 215;
 
-/** NGN 1,234,567.89. The standard PDF fonts have no ₦ glyph. */
+/** NGN 1,234,567.89. The brand fonts have no ₦ glyph. */
 function money(kobo: bigint): string {
   const neg = kobo < 0n;
   const abs = neg ? -kobo : kobo;
@@ -65,13 +67,16 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   pdf.setTitle(`Invoice ${d.number}`);
   pdf.setAuthor("Maple Maven Designs");
   pdf.setCreator("Maple Maven Operations");
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  // The standard fonts can't carry Playfair Display; Times Italic stands in for the letterhead's italic tagline.
-  const serifItalic = await pdf.embedFont(StandardFonts.TimesRomanItalic);
+  // Brand fonts only: Poppins for text, Playfair Display for the title, company name and tagline.
+  pdf.registerFontkit(fontkit);
+  const embed = (b64: string) => pdf.embedFont(Buffer.from(b64, "base64"), { subset: true });
+  const regular = await embed(POPPINS_REGULAR);
+  const bold = await embed(POPPINS_SEMIBOLD);
+  const display = await embed(PLAYFAIR_BOLD);
+  const serifItalic = await embed(PLAYFAIR_ITALIC);
   const logo = await pdf.embedPng(Buffer.from(LOGO_PNG_BASE64, "base64"));
 
-  // Standard fonts only encode Windows-1252: drop accents (Ọ → O) and replace anything else rather than fail.
+  // Characters Poppins lacks (e.g. Ọ, ụ): drop the accent (Ọ → O), and replace anything else rather than fail.
   const safe = makeSanitizer(regular);
 
   let page = pdf.addPage([W, H]);
@@ -100,7 +105,7 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   const logoW = (logo.width / logo.height) * logoH;
   page.drawImage(logo, { x: M, y: y - logoH, width: logoW, height: logoH });
   let leftY = y - logoH - 16;
-  text("Maple Maven Designs", M, leftY, { font: bold, size: 10.5 });
+  text("Maple Maven Designs", M, leftY, { font: display, size: 11.5 });
   leftY -= 12;
   tracked(SERVICES, M, leftY, 6.5);
   for (const line of splitLines(d.company)) {
@@ -108,7 +113,7 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
     text(line, M, leftY, { size: 9, color: MUTED });
   }
 
-  text("INVOICE", W - M, y - 22, { font: bold, size: 24, color: GOLD, right: true });
+  text("INVOICE", W - M, y - 22, { font: display, size: 26, color: GOLD, right: true });
   let rightY = y - 44;
   const meta: [string, string][] = [
     ["Invoice no.", d.status === "DRAFT" ? "Draft" : d.number],
@@ -271,19 +276,9 @@ function safeWidth(font: PDFFont, s: string, size: number): number {
 }
 
 function makeSanitizer(font: PDFFont) {
-  const ok = new Map<string, boolean>();
+  const supported = new Set(font.getCharacterSet());
   return (s: string) =>
-    Array.from(s.replace(/₦/g, "NGN ").normalize("NFKD").replace(/[̀-ͯ]/g, ""))
-      .map((ch) => {
-        if (!ok.has(ch)) {
-          try {
-            font.encodeText(ch);
-            ok.set(ch, true);
-          } catch {
-            ok.set(ch, false);
-          }
-        }
-        return ok.get(ch) ? ch : "?";
-      })
+    Array.from(s.replace(/₦/g, "NGN ").normalize("NFKD").replace(/[\u0300-\u036f]/g, ""))
+      .map((ch) => (supported.has(ch.codePointAt(0)!) || ch === " " ? ch : "?"))
       .join("");
 }
