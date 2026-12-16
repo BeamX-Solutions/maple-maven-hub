@@ -11,18 +11,22 @@
 
 export const LOGO_CID = "mmd-logo";
 
+// Brand colours and fonts (maplemavendesigns.com, letterhead). Most mail apps can't load web fonts, so each stack
+// falls back to a close system font.
 const C = {
-  bg: "#f6f5f1",
+  bg: "#f9fafb",
   card: "#ffffff",
-  panel: "#f1eee9",
-  fg: "#271d17",
-  muted: "#675b54",
-  border: "#e2ddd7",
-  accent: "#b87e3a",
-  button: "#7d4b05",
+  panel: "#f8f5f1",
+  fg: "#1f2937",
+  muted: "#4b5563",
+  border: "#e5e7eb",
+  gold: "#c0a080",
+  accent: "#7d5f41",
+  button: "#7d5f41",
   red: "#b42318",
 };
-const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const FONT = "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const SERIF = "'Playfair Display', Georgia, 'Times New Roman', serif";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const URL_ONLY = /^\s*(https?:\/\/\S+)\s*$/;
@@ -48,7 +52,7 @@ function inline(s: string): string {
 
 function button(url: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;"><tr>
-<td style="border-radius:8px;background:${C.button};"><a href="${esc(url)}" style="display:inline-block;padding:12px 22px;font-family:${FONT};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${buttonLabel(url)}</a></td>
+<td style="border-radius:4px;background:${C.button};"><a href="${esc(url)}" style="display:inline-block;padding:12px 24px;font-family:${FONT};font-size:15px;font-weight:500;letter-spacing:0.01em;color:#ffffff;text-decoration:none;border-radius:4px;">${buttonLabel(url)}</a></td>
 </tr></table>`;
 }
 
@@ -104,7 +108,7 @@ function renderBlock(lines: string[]): string {
     } else if (isHeading(line)) {
       flushText();
       flushItems();
-      out.push(`<div style="margin:8px 0 6px;font-size:11px;letter-spacing:0.08em;font-weight:700;color:${C.accent};">${esc(line)}</div>`);
+      out.push(`<div style="margin:8px 0 6px;font-size:11px;letter-spacing:0.2em;font-weight:700;color:${C.accent};">${esc(line)}</div>`);
     } else {
       flushItems();
       text.push(inline(line));
@@ -126,11 +130,13 @@ export function renderEmailHtml(subject: string, text: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.bg};"><tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:${FONT};">
 <tr><td align="center" style="padding:0 0 20px;"><img src="cid:${LOGO_CID}" width="88" alt="Maple Maven Designs" style="display:block;width:88px;height:auto;border:0;"></td></tr>
-<tr><td style="background:${C.card};border:1px solid ${C.border};border-top:4px solid ${C.accent};border-radius:10px;padding:28px 28px 12px;">
+<tr><td style="background:${C.card};border:1px solid ${C.border};border-top:3px solid ${C.gold};border-radius:8px;padding:28px 28px 12px;">
 ${body}
 </td></tr>
 <tr><td align="center" style="padding:18px 8px 0;font-size:12px;line-height:1.5;color:${C.muted};">
-Maple Maven Designs &middot; Operations<br>Sent automatically; replies go to our team.
+<div style="font-family:${SERIF};font-style:italic;font-size:13px;color:${C.muted};">Designing Dreams, One Space at a Time</div>
+<div style="margin-top:6px;font-size:10px;letter-spacing:0.2em;font-weight:600;color:${C.accent};">INTERIOR DESIGN &middot; ARCHITECTURE</div>
+<div style="margin-top:10px;">Maple Maven Designs &middot; Operations<br>Sent automatically; replies go to our team.</div>
 </td></tr>
 </table></td></tr></table>
 </body></html>`;

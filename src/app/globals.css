@@ -2,29 +2,36 @@
 
 /* ============================================================
    Maple Maven Operations: design tokens and shared components.
-   Ported from the Open Design prototype (assets/styles.css, 10 Dec 2026).
+   Layout from the Open Design prototype (10 Dec 2026); brand fonts and colours from maplemavendesigns.com
+   and the company letterhead (16 Dec 2026).
    Tokens become Tailwind utilities: bg-surface, text-muted, border-border, text-red-fg, ...
    ============================================================ */
 
 @theme {
-  --color-bg: oklch(97% 0.005 95);
-  --color-surface: oklch(99% 0.002 95);
-  --color-surface-2: oklch(95% 0.008 85);
-  --color-fg: oklch(24% 0.02 50);
-  --color-muted: oklch(48% 0.02 50);
-  --color-border: oklch(90% 0.01 70);
+  /* Maple Maven brand (maplemavendesigns.com + letterhead): gold on white, charcoal text, teal as the second colour. */
+  --color-gold: #C0A080;          /* the logo gold: rules, borders, decoration (too light for text) */
+  --color-teal: #3D7A78;
+  --color-teal-light: #4F9A98;
+  --color-teal-dark: #2B5A58;
 
-  /* Bronze from the logo. accent-strong is the solid fill for primary actions. */
-  --color-accent: oklch(64% 0.11 68);
-  --color-accent-strong: oklch(46% 0.1 66);
-  --color-accent-soft: color-mix(in oklch, oklch(64% 0.11 68) 16%, white);
-  --color-on-accent: oklch(99% 0.002 95);
+  --color-bg: #F9FAFB;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F3F4F6;
+  --color-fg: #1F2937;
+  --color-muted: #4B5563;
+  --color-border: #E5E7EB;
 
-  /* One status system, five meanings: not started, in progress, waiting, problem, done. */
-  --color-grey-bg: oklch(95% 0 0);
-  --color-grey-fg: oklch(38% 0 0);
-  --color-blue-bg: oklch(94% 0.035 250);
-  --color-blue-fg: oklch(40% 0.14 258);
+  /* accent = gold for fills (bars, dots); accent-strong = deeper gold, readable as text and behind white text. */
+  --color-accent: #A8865E;
+  --color-accent-strong: #7D5F41;
+  --color-accent-soft: #F5EFE8;
+  --color-on-accent: #FFFFFF;
+
+  /* One status system, five meanings: not started, in progress (brand teal), waiting, problem, done. */
+  --color-grey-bg: #F3F4F6;
+  --color-grey-fg: #4B5563;
+  --color-blue-bg: #E5F0EF;
+  --color-blue-fg: #2B5A58;
   --color-amber-bg: oklch(95% 0.05 75);
   --color-amber-fg: oklch(42% 0.14 55);
   --color-red-bg: oklch(95% 0.04 25);
@@ -32,16 +39,16 @@
   --color-green-bg: oklch(94% 0.05 150);
   --color-green-fg: oklch(38% 0.13 150);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-display: "Charter", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-poppins), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 
-  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.07);
-  --shadow-md: 0 8px 28px oklch(0% 0 0 / 0.14);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 10px 10px -5px rgb(0 0 0 / 0.04);
 }
 
 :root {
@@ -54,11 +61,13 @@
     background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.55;
+    font-size: 14.5px;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
+  /* Headings in Playfair Display, as on the website. */
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.005em; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-accent-soft); }
   :focus-visible { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; border-radius: 4px; }
@@ -68,8 +77,12 @@
 @layer components {
   /* type */
   .ds-display { font-family: var(--font-display); letter-spacing: -0.01em; }
-  .ds-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-  .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-strong); }
+  /* figures and codes: brand sans with aligned digits */
+  .ds-mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  /* letterhead style: small, widely spaced gold capitals */
+  .eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--color-accent-strong); }
+  .tagline { font-family: var(--font-display); font-style: italic; color: var(--color-muted); }
+  .gold-rule { height: 1px; background: var(--color-gold); border: 0; }
 
   /* icons */
   .icon { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -80,7 +93,7 @@
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     height: 44px; padding: 0 18px; border-radius: var(--radius-md);
-    font-size: 14.5px; font-weight: 600; letter-spacing: -0.003em; border: 1px solid transparent;
+    font-size: 14px; font-weight: 500; letter-spacing: 0.01em; border: 1px solid transparent;
     transition: background .15s ease, border-color .15s ease, color .15s ease, transform .05s ease;
     white-space: nowrap;
   }
@@ -89,7 +102,7 @@
   .btn-primary:hover { background: color-mix(in oklch, var(--color-accent-strong) 85%, black); }
   .btn-primary:disabled { background: var(--color-grey-bg); color: var(--color-muted); cursor: not-allowed; }
   .btn-secondary { background: var(--color-surface); color: var(--color-fg); border-color: var(--color-border); }
-  .btn-secondary:hover { border-color: var(--color-fg); }
+  .btn-secondary:hover { border-color: var(--color-gold); color: var(--color-accent-strong); }
   .btn-ghost { background: transparent; color: var(--color-muted); height: 40px; padding: 0 12px; }
   .btn-ghost:hover { color: var(--color-fg); background: var(--color-surface-2); }
   .btn-danger { background: var(--color-red-fg); color: var(--color-on-accent); }
@@ -122,9 +135,9 @@
   .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 20px; }
   .card-pad-sm { padding: 16px; }
   .card-interactive { transition: border-color .15s ease, box-shadow .15s ease; }
-  .card-interactive:hover { border-color: color-mix(in oklch, var(--color-accent) 50%, var(--color-border)); box-shadow: var(--shadow-sm); }
+  .card-interactive:hover { border-color: var(--color-gold); box-shadow: var(--shadow-sm); }
 
-  .stat-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: clamp(22px, 3vw, 30px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+  .stat-num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: clamp(22px, 3vw, 30px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
   .stat-label { font-size: 13px; color: var(--color-muted); }
 
   /* forms */
@@ -170,7 +183,7 @@
     width: 36px; height: 36px; border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent-strong);
     display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none;
   }
-  .scrim { position: fixed; inset: 0; background: oklch(20% 0.01 50 / 0.42); z-index: 35; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .scrim { position: fixed; inset: 0; background: rgb(17 24 39 / 0.45); z-index: 35; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
   .scrim.is-open { opacity: 1; pointer-events: auto; }
   .topbar {
     position: sticky; top: 0; z-index: 20; height: var(--topbar-h);
@@ -216,10 +229,10 @@
   .dt-row + .dt-row { margin-top: 10px; }
   .dt-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .dt-cell-label { font-size: 11px; color: var(--color-muted); width: 72px; flex: none; }
-  .dt-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .dt-num { font-variant-numeric: tabular-nums; }
   @media (min-width: 900px) {
     .dt-head, .dt-row { grid-template-columns: var(--dt-cols); align-items: center; gap: 12px; }
-    .dt-head { display: grid; padding: 0 14px 10px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-muted); }
+    .dt-head { display: grid; padding: 0 14px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
     .dt-row { border-radius: var(--radius-md); }
     .dt-row + .dt-row { margin-top: 6px; }
     .dt-cell-label { display: none; }
@@ -238,7 +251,7 @@
   /* project detail */
   .facts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   @media (min-width: 700px) { .facts-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .fact-k { font-size: 11.5px; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .fact-k { font-size: 10.5px; font-weight: 500; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.12em; }
   .fact-v { font-size: 14px; font-weight: 600; }
   .phase-item { padding: 16px 0; border-top: 1px solid var(--color-border); }
   .phase-item:first-child { border-top: none; padding-top: 0; }
@@ -269,7 +282,7 @@
   .skeleton { background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-border) 37%, var(--color-surface-2) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; border-radius: var(--radius-sm); }
 
   /* modal */
-  .modal-scrim { position: fixed; inset: 0; background: oklch(20% 0.01 50 / 0.5); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal-scrim { position: fixed; inset: 0; background: rgb(17 24 39 / 0.55); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; }
   .modal { width: 100%; max-width: 420px; background: var(--color-surface); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-md); }
 }
 

@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-[392px]">
-        <div className="card px-7 py-8">
+        <div className="card border-t-[3px] border-t-gold px-7 py-8">
           <Image
             src="/logo.png"
             width={72}
@@ -25,8 +25,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             className="mx-auto mb-4.5 h-[69px] w-[72px] object-contain"
           />
           <div className="mb-7 text-center">
-            <h1 className="ds-display mb-1 text-[21px]">Sign in</h1>
-            <p className="text-[13.5px] text-muted">Maple Maven Operations Platform</p>
+            <p className="eyebrow mb-3">Operations Platform</p>
+            <h1 className="mb-1 text-[26px]">Sign in</h1>
+            <p className="tagline text-[14px]">Designing Dreams, One Space at a Time</p>
+            <hr className="gold-rule mx-auto mt-5 w-16" />
           </div>
           <LoginForm notice={notice} />
           <p className="mt-5.5 text-center text-[12.5px] text-muted">

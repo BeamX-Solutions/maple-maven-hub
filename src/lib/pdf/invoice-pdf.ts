@@ -20,14 +20,20 @@ export type InvoicePdfData = {
   payment: string;
 };
 
-// A4 in points, with the brand's gold and near-black.
+// A4 in points. Brand colours from the website and letterhead: logo gold #C0A080 for rules, a deeper gold for
+// gold text (so it still reads when printed), charcoal #1F2937 and grey #4B5563 for text.
 const W = 595.28;
 const H = 841.89;
 const M = 48;
-const GOLD = rgb(0.6, 0.45, 0.27);
-const INK = rgb(0.13, 0.15, 0.18);
-const MUTED = rgb(0.42, 0.42, 0.42);
-const RULE = rgb(0.87, 0.85, 0.82);
+const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const GOLD_RULE = hex("#C0A080");
+const GOLD = hex("#9A7A55");
+const INK = hex("#1F2937");
+const MUTED = hex("#4B5563");
+const RULE = hex("#E5E7EB");
+const PANEL = hex("#F8F5F1");
+const TAGLINE = "Designing Dreams, One Space at a Time";
+const SERVICES = "INTERIOR DESIGN  ·  ARCHITECTURE";
 const STAMP: Partial<Record<InvoicePdfData["status"], { text: string; color: ReturnType<typeof rgb> }>> = {
   DRAFT: { text: "DRAFT", color: MUTED },
   PART_PAID: { text: "PART-PAID", color: rgb(0.7, 0.45, 0.05) },
@@ -61,6 +67,8 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   pdf.setCreator("Maple Maven Operations");
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  // The standard fonts can't carry Playfair Display; Times Italic stands in for the letterhead's italic tagline.
+  const serifItalic = await pdf.embedFont(StandardFonts.TimesRomanItalic);
   const logo = await pdf.embedPng(Buffer.from(LOGO_PNG_BASE64, "base64"));
 
   // Standard fonts only encode Windows-1252: drop accents (Ọ → O) and replace anything else rather than fail.
@@ -76,8 +84,16 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
     const xx = o.right ? x - font.widthOfTextAtSize(str, size) : x;
     page.drawText(str, { x: xx, y: yy, size, font, color: o.color ?? INK });
   };
-  const rule = (yy: number, from = M, to = W - M) =>
-    page.drawLine({ start: { x: from, y: yy }, end: { x: to, y: yy }, thickness: 0.75, color: RULE });
+  const rule = (yy: number, from = M, to = W - M, color = RULE, thickness = 0.75) =>
+    page.drawLine({ start: { x: from, y: yy }, end: { x: to, y: yy }, thickness, color });
+  /** Widely spaced capitals, as on the letterhead (drawText has no letter-spacing). */
+  const tracked = (s: string, x: number, yy: number, size: number, color = GOLD) => {
+    let xx = x;
+    for (const ch of safe(s)) {
+      page.drawText(ch, { x: xx, y: yy, size, font: bold, color });
+      xx += bold.widthOfTextAtSize(ch, size) + size * 0.32;
+    }
+  };
 
   // ---- Header: logo and company details on the left, INVOICE and dates on the right.
   const logoH = 64;
@@ -85,6 +101,8 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   page.drawImage(logo, { x: M, y: y - logoH, width: logoW, height: logoH });
   let leftY = y - logoH - 16;
   text("Maple Maven Designs", M, leftY, { font: bold, size: 10.5 });
+  leftY -= 12;
+  tracked(SERVICES, M, leftY, 6.5);
   for (const line of splitLines(d.company)) {
     leftY -= 13;
     text(line, M, leftY, { size: 9, color: MUTED });
@@ -113,8 +131,12 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
     rightY -= 16;
   }
 
+  // ---- Gold rule under the header, as on the letterhead.
+  y = Math.min(leftY, rightY) - 16;
+  rule(y, M, W - M, GOLD_RULE, 1);
+
   // ---- Bill to and project.
-  y = Math.min(leftY, rightY) - 30;
+  y -= 24;
   text("BILL TO", M, y, { font: bold, size: 8.5, color: GOLD });
   text("PROJECT", 320, y, { font: bold, size: 8.5, color: GOLD });
   y -= 15;
@@ -129,7 +151,7 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   // ---- Line items.
   y -= 18;
   const tableHead = () => {
-    page.drawRectangle({ x: M, y: y - 7, width: W - 2 * M, height: 22, color: rgb(0.96, 0.94, 0.91) });
+    page.drawRectangle({ x: M, y: y - 7, width: W - 2 * M, height: 22, color: PANEL });
     text("Description", M + 8, y, { font: bold, size: 9 });
     text("Qty", COL_QTY_R, y, { font: bold, size: 9, right: true });
     text("Unit price", COL_PRICE_R, y, { font: bold, size: 9, right: true });
@@ -176,7 +198,7 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   if (y - totals.length * 18 - 20 < M + 40) newPage();
   y -= 8;
   for (const [k, v, strong] of totals) {
-    if (strong) rule(y + 12, 330);
+    if (strong) rule(y + 12, 330, W - M, GOLD_RULE);
     text(k, COL_PRICE_R - 60, y, { font: strong ? bold : regular, size: strong ? 11 : 10, color: strong ? INK : MUTED, right: true });
     text(v, COL_AMT_R - 8, y, { font: strong ? bold : regular, size: strong ? 11 : 10, right: true });
     y -= strong ? 20 : 16;
@@ -202,9 +224,10 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
     page = p;
-    rule(M - 8);
-    text(d.status === "DRAFT" ? "Draft invoice" : `Invoice ${d.number}`, M, M - 22, { size: 8, color: MUTED });
-    text(`Page ${i + 1} of ${pages.length}`, W - M, M - 22, { size: 8, color: MUTED, right: true });
+    rule(M - 8, M, W - M, GOLD_RULE);
+    text(TAGLINE, M, M - 22, { font: serifItalic, size: 9, color: MUTED });
+    const label = d.status === "DRAFT" ? "Draft invoice" : `Invoice ${d.number}`;
+    text(`${label}  ·  Page ${i + 1} of ${pages.length}`, W - M, M - 22, { size: 8, color: MUTED, right: true });
   });
 
   return pdf.save();

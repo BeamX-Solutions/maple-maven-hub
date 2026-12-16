@@ -73,8 +73,8 @@ export function ShellFrame({ user, nav, children }: { user: ShellUser; nav: NavI
           <Link href="/dashboard" className="flex items-center gap-2.5 px-2.5 pt-1 pb-5">
             <Image src="/logo-mark.png" width={30} height={30} alt="" priority />
             <span>
-              <span className="ds-display block text-[15.5px] leading-tight font-semibold">Maple Maven</span>
-              <span className="block text-[10.5px] tracking-[0.08em] text-muted uppercase">Operations</span>
+              <span className="ds-display block text-[16px] leading-tight font-semibold">Maple Maven</span>
+              <span className="eyebrow mt-0.5 block text-[9.5px]">Operations</span>
             </span>
           </Link>
           <button className="btn-icon lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu">

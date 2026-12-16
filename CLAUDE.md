@@ -58,6 +58,12 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   `C:\Users\ibehc\AppData\Roaming\Open Design\namespaces\release-stable-win\data\projects\f65b3bc6-934e-48ca-a9a2-ad3ccc1d7f66`).
   Its tokens and component classes (`.btn`, `.badge`, `.card`, `.input`, `.sidebar`, ...) are ported into `src/app/globals.css`;
   tokens are Tailwind utilities (`bg-surface`, `text-muted`, `text-red-fg`). Reuse these rather than raw Tailwind colours.
+  Brand (16 Dec 2026, from the company website `C:\Users\ibehc\Documents\maple_maven_designs` and the letterhead in
+  Downloads): Poppins for text, Playfair Display for h1–h3 (`next/font` in `app/layout.tsx`), logo gold `#C0A080`
+  (`gold`: rules/borders only, too light for text), deeper gold `#7D5F41` (`accent-strong`) for buttons and gold text,
+  charcoal `#1F2937`, grey `#4B5563`, teal `#3D7A78` as the "in progress" status colour. Letterhead touches: `.eyebrow`
+  (spaced gold capitals), `.tagline` ("Designing Dreams, One Space at a Time", italic serif), `.gold-rule`. Emails,
+  the reset template and the invoice PDF use the same palette (the PDF uses Helvetica/Times: standard fonts only).
 - Pages: `/login` (show-password, forgot-password email), `/auth/confirm` (email link → session), `(app)` route group with
   the shell (`(app)/layout.tsx` + `shell-frame.tsx`), `/dashboard` (office roles: stats, needs-attention, projects by site;
   site staff: tasks overdue / due today), `/account/password`.
