@@ -18,6 +18,16 @@ export const TEST_PEOPLE: { role: Role; name: string; email: string }[] = [
   { role: "ACCOUNTS", name: "Test Accounts", email: "test.accounts@example.com" },
 ];
 
+/** Sample projects for client reviews (`seed-demo.ts`): codes and issued invoice numbers start with this. */
+export const DEMO_CODE_PREFIX = "DEMO-";
+
+/** Sample colleagues on the demo projects. No logins: they only fill out the people list and the projects. */
+export const DEMO_PEOPLE: { key: string; role: Role; name: string; email: string; phone: string }[] = [
+  { key: "pm2", role: "PROJECT_MANAGER", name: "Tunde Bakare", email: "tunde.bakare@example.com", phone: "+2348030000001" },
+  { key: "pm3", role: "PROJECT_MANAGER", name: "Ngozi Umeh", email: "ngozi.umeh@example.com", phone: "+2348030000002" },
+  { key: "staff2", role: "SITE_STAFF", name: "Halima Yusuf", email: "halima.yusuf@example.com", phone: "+2348030000003" },
+];
+
 /** Passwords of the test logins, one "ROLE<tab>email<tab>password" per line. Gitignored: never commit it. */
 export const ACCOUNTS_FILE = path.join(process.cwd(), "scripts", "test-data", ".accounts.tsv");
 

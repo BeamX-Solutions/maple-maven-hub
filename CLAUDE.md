@@ -154,8 +154,12 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
    and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
 3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
    Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
-   Test data (four `@example.com` people, project `TEST-001`) was removed from the live DB on 15 Dec 2026; only the first director remains.
-   Scripts in `scripts/test-data/`: `npm run testdata:accounts | testdata:seed | testdata:check | testdata:remove [-- --users]`.
+   Test data is in the live DB again for the client review (re-added 16 Dec, demo added 17 Dec 2026): four `@example.com`
+   review logins, project `TEST-001`, and five `DEMO-` sample projects across the four sites (`testdata:demo`; two run by the
+   test PM, three sample people without logins, invoices numbered `DEMO-2026-000x`). Client review guide (Claude Docs):
+   https://claude.ai/artifact/QABorACnjWdLHrueJAW3Eh.
+   Scripts in `scripts/test-data/`: `npm run testdata:accounts | testdata:seed | testdata:demo | testdata:check | testdata:remove [-- --users]`
+   (`remove` deletes TEST-001, every `DEMO-` project and their `example.com` clients).
    `testdata:check` signs in as each role and opens every page (live site by default, or pass a URL): access, scope,
    crashes and what each role sees; 184 checks, all passing on 12 Dec. Passwords in `scripts/test-data/.accounts.tsv`
    (gitignored). Remove the test data before launch and before switching email on.
