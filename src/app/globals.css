@@ -86,6 +86,14 @@
   .tagline { font-family: var(--font-display); font-style: italic; color: var(--color-muted); }
   .gold-rule { height: 1px; background: var(--color-gold); border: 0; }
 
+  /* breadcrumbs ("People / Emeka Dioha"): the links are the way back, so they look like links, not grey text,
+     and the first one gets a back chevron. Drawn with borders so it needs no glyph outside the brand fonts. */
+  nav[aria-label="Breadcrumb"] a { color: var(--color-accent-strong); font-weight: 600; padding-block: 6px; }
+  nav[aria-label="Breadcrumb"] a:first-of-type::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 2px;
+    border-left: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor; transform: rotate(45deg);
+  }
+
   /* icons */
   .icon { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .icon-sm { width: 16px; height: 16px; }
