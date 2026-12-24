@@ -20,6 +20,7 @@ const C = {
   fg: "#1f2937",
   muted: "#4b5563",
   border: "#e5e7eb",
+  gold: "#c0a080",
   accent: "#7d5f41",
   button: "#7d5f41",
   red: "#b42318",
@@ -130,7 +131,7 @@ export function renderEmailHtml(subject: string, text: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.bg};"><tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:${FONT};">
 <tr><td align="center" style="padding:0 0 20px;"><img src="cid:${LOGO_CID}" width="88" alt="Maple Maven Designs" style="display:block;width:88px;height:auto;border:0;"></td></tr>
-<tr><td style="background:${C.card};border:1px solid ${C.border};border-radius:8px;padding:28px 28px 12px;">
+<tr><td style="background:${C.card};border:2px solid ${C.gold};border-radius:8px;padding:28px 28px 12px;">
 ${body}
 </td></tr>
 <tr><td align="center" style="padding:18px 8px 0;font-size:12px;line-height:1.5;color:${C.muted};">

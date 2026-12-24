@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-[392px]">
-        <div className="card border-t-[3px] border-t-gold px-7 py-8">
+        <div className="card border-2! border-gold! px-7 py-8">
           <Image
             src="/logo.png"
             width={72}
