@@ -163,8 +163,10 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
 3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
    Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
    Live DB cleared on 23 Dec 2026 after the client demo (`testdata:remove -- --users`): only the developer's director
-   login, the four sites, categories and settings remain, ready for the client's own testers (Emeka as director plus a PM,
-   added via Admin › People). Demo minutes' follow-ups: hide budgets from PMs, tasks → milestone-based PM focus, project
+   login, the four sites, categories and settings remain. Client testing started 24 Dec 2026: Emeka
+   (emeka.dioha@maplemavendesigns.com, DIRECTOR) and Kendra (kendra@maplemavendesigns.com, PROJECT_MANAGER), added via
+   Admin › People; they sign in with Forgot password (Supabase sends via Resend SMTP, branded template). Everything they
+   enter is test data, to be cleared before the pilot. Fix reported bugs first (from 4 Jan), then the follow-ups. Demo minutes' follow-ups: hide budgets from PMs, tasks → milestone-based PM focus, project
    brief + files, client workspace, logistics spend report, Emeka's invoice template, two-tier expenses (transfer → breakdown).
    The demo data can be re-added with `testdata:accounts` + `testdata:seed` + `testdata:demo`. Client review guide (Claude Docs):
    https://claude.ai/artifact/QABorACnjWdLHrueJAW3Eh.
