@@ -49,7 +49,8 @@ export default async function NotificationsPage(props: PageProps<"/admin/notific
   const email = emailConfigured();
   const provider = (process.env.EMAIL_PROVIDER ?? "resend").toLowerCase() === "sendgrid" ? "SendGrid" : "Resend";
   const wa = whatsappEnabled();
-  const twilioSet = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_WHATSAPP_FROM);
+  const metaSet = Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() && process.env.WHATSAPP_ACCESS_TOKEN?.trim());
+  const receipts = Boolean(process.env.WHATSAPP_APP_SECRET?.trim() && process.env.WHATSAPP_VERIFY_TOKEN?.trim());
   const templates = Object.entries(WHATSAPP_TEMPLATES).map(([ev, t]) => ({ event: ev as NotificationEvent, ...t!, set: Boolean(process.env[t!.envVar]?.trim()) }));
   const cron = Boolean(process.env.CRON_SECRET);
 
@@ -83,9 +84,19 @@ export default async function NotificationsPage(props: PageProps<"/admin/notific
 
         <section className="card flex flex-col gap-3">
           <h2 className="text-sm">WhatsApp</h2>
-          <Check ok={wa && twilioSet}>
-            {!wa ? "Switched off (WHATSAPP_ENABLED=false) until Meta approves the sender. Reminders go by email meanwhile." : twilioSet ? "On, through Twilio." : "Switched on, but the Twilio account details are missing."}
+          <Check ok={wa && metaSet}>
+            {!wa
+              ? "Switched off (WHATSAPP_ENABLED=false) until Meta approves the number and templates. Reminders go by email meanwhile."
+              : metaSet
+                ? "On, through Meta's WhatsApp Cloud API."
+                : "Switched on, but WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN is missing."}
           </Check>
+          {wa && metaSet && !receipts && (
+            <p className="text-xs text-muted">
+              Delivery receipts are off: set <code>WHATSAPP_APP_SECRET</code> and <code>WHATSAPP_VERIFY_TOKEN</code>, and point the app&apos;s webhook at{" "}
+              <code>/api/webhooks/whatsapp</code>. Messages still send; the log just won&apos;t show them as delivered.
+            </p>
+          )}
           <ul className="flex flex-col gap-1.5 text-[13px]">
             {templates.map((t) => (
               <li key={t.event}>
@@ -94,7 +105,9 @@ export default async function NotificationsPage(props: PageProps<"/admin/notific
                     <span className={t.set ? "text-green-fg" : "text-muted"}>{t.set ? "✓" : "○"}</span> {NOTIFICATION_EVENTS[t.event].label}
                   </summary>
                   <div className="mt-1.5 mb-2 rounded-sm bg-surface-2 px-3 py-2.5 text-xs">
-                    <p className="mb-1.5 text-muted">Template body to submit (Utility, English). SID goes in <code>{t.envVar}</code>.</p>
+                    <p className="mb-1.5 text-muted">
+                      Create in WhatsApp Manager as <code>{t.name}</code> (Utility, English) with this body. Once approved, put the name in <code>{t.envVar}</code>.
+                    </p>
                     <pre className="font-sans whitespace-pre-wrap">{t.body}</pre>
                     <p className="mt-1.5 text-muted">Sample values: {Object.values(t.sample).join(" | ")}</p>
                   </div>

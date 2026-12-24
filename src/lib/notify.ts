@@ -1,5 +1,4 @@
 import "server-only";
-import twilio from "twilio";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { sendEmail } from "./email";
@@ -27,8 +26,8 @@ export type Delivery = { channel: "WHATSAPP" | "EMAIL"; status: "SENT" | "FAILED
 
 export const whatsappEnabled = () => process.env.WHATSAPP_ENABLED === "true";
 
-/** The approved template's Content SID for an event, if one is configured. */
-export function whatsappTemplateSid(event: NotificationEvent): string | null {
+/** The name of the event's approved WhatsApp template, if one is configured. */
+export function whatsappTemplateName(event: NotificationEvent): string | null {
   const t = WHATSAPP_TEMPLATES[event];
   return (t && process.env[t.envVar]?.trim()) || null;
 }
@@ -60,13 +59,13 @@ async function sendOn(channel: Channel, event: NotificationEvent, to: Recipient,
   const address = channel === "WHATSAPP" ? to.phone : to.email;
   if (!address) return null;
 
-  let contentSid: string | null = null;
+  let template: string | null = null;
   if (channel === "WHATSAPP") {
     if (!whatsappEnabled()) return null;
-    contentSid = whatsappTemplateSid(event);
+    template = whatsappTemplateName(event);
     // Business-initiated free text is refused outside a 24-hour reply window, so without a template we don't try.
-    // The test message is the exception: it's meant for the Twilio sandbox, or a number that just wrote to us.
-    if (!contentSid && event !== "system.test") return null;
+    // The test message is the exception: it reaches a number that wrote to the business in the last 24 hours.
+    if (!template && event !== "system.test") return null;
   }
 
   if (message.ref && (await alreadySent(event, channel, address, message.ref))) return null;
@@ -77,7 +76,7 @@ async function sendOn(channel: Channel, event: NotificationEvent, to: Recipient,
       toAddress: address,
       channel,
       event,
-      templateKey: contentSid,
+      templateKey: template,
       payload: {
         ...logged,
         attachments: attachments?.map((a) => ({ filename: a.filename, bytes: a.content.byteLength })),
@@ -89,7 +88,7 @@ async function sendOn(channel: Channel, event: NotificationEvent, to: Recipient,
     let providerId: string;
     let simulated = false;
     if (channel === "WHATSAPP") {
-      providerId = await sendWhatsApp(address, contentSid, message);
+      providerId = await sendWhatsApp(address, template, message);
     } else {
       const r = await sendEmail({ to: address, subject: message.subject, text: message.text, attachments });
       providerId = r.id;
@@ -112,16 +111,43 @@ async function alreadySent(event: string, channel: Channel, toAddress: string, r
   return hit !== null;
 }
 
-async function sendWhatsApp(phone: string, contentSid: string | null, m: Message): Promise<string> {
-  const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
-  const vars = Object.fromEntries((m.whatsappVars ?? []).map((v, i) => [String(i + 1), v]));
-  const msg = await client.messages.create({
-    from: `whatsapp:${process.env.TWILIO_WHATSAPP_FROM}`,
-    to: `whatsapp:${phone}`,
-    ...(contentSid ? { contentSid, contentVariables: JSON.stringify(vars) } : { body: m.text }),
-    statusCallback: process.env.APP_URL?.startsWith("https://") ? `${process.env.APP_URL}/api/webhooks/twilio` : undefined,
+/** Meta's WhatsApp Cloud API. Returns the message id (wamid…) that delivery webhooks refer to. */
+async function sendWhatsApp(phone: string, template: string | null, m: Message): Promise<string> {
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  if (!phoneNumberId || !token) throw new Error("WhatsApp isn't set up: WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN is missing.");
+  const version = process.env.WHATSAPP_API_VERSION?.trim() || "v25.0";
+
+  const to = phone.replace(/^\+/, "");
+  const body = template
+    ? {
+        messaging_product: "whatsapp",
+        to,
+        type: "template",
+        template: {
+          name: template,
+          language: { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "en" },
+          components: [{ type: "body", parameters: (m.whatsappVars ?? []).map((text) => ({ type: "text", text })) }],
+        },
+      }
+    : { messaging_product: "whatsapp", to, type: "text", text: { body: m.text } };
+
+  const res = await fetch(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
-  return msg.sid;
+  const data = (await res.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string; code?: number; error_data?: { details?: string } };
+  };
+  const id = data.messages?.[0]?.id;
+  if (!res.ok || !id) {
+    const e = data.error;
+    const detail = e?.error_data?.details ? ` ${e.error_data.details}` : "";
+    throw new Error(e ? `WhatsApp error ${e.code ?? res.status}: ${e.message ?? "unknown"}${detail}` : `WhatsApp error: HTTP ${res.status}`);
+  }
+  return id;
 }
 
 /** What a WhatsApp template message will say, for previews. */

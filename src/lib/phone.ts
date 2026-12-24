@@ -1,6 +1,6 @@
 /**
  * A phone number as typed ("0803 123 4567", "+234 803 123 4567", "2348031234567") in E.164 (+2348031234567),
- * the form Twilio needs for WhatsApp. Numbers without a country code are taken as Nigerian. Null if it can't be one.
+ * the form WhatsApp needs. Numbers without a country code are taken as Nigerian. Null if it can't be one.
  */
 export function normalizePhone(input: string): string | null {
   const trimmed = input.trim();

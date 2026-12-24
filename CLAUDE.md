@@ -13,7 +13,8 @@ expenses and invoices in one place, with WhatsApp and email notifications. Built
 
 - **Build, not buy:** a custom web app, not a configured SaaS.
 - **Stack:** Next.js 16 (App Router, TS, Tailwind) + PostgreSQL on Supabase via **Prisma 6** + Supabase Auth (email/password)
-  and Storage + Twilio WhatsApp + an email provider (Resend or SendGrid, not chosen yet). Hosting: Vercel.
+  and Storage + WhatsApp via Meta's Cloud API directly (switched from Twilio on 24 Dec 2026: no middleman fee, the company
+  owns it in its own Meta account) + email via Resend. Hosting: Vercel.
 - **Prisma, not supabase-js queries + RLS.** The user asked why and accepted it. Consequence: Prisma bypasses RLS, so
   **every query must go through the scopes in `src/lib/permissions.ts`**.
 - **Folder:** the local `C:\Users\ibehc\Documents`, deliberately not OneDrive\Documents (sync would choke on node_modules).
@@ -128,13 +129,16 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   Numbering, figures, filters, validation and PDF checked in a rolled-back transaction.
 - Notifications: events in `src/lib/notify-events.ts`; all wording (email text + WhatsApp template bodies to submit to
   Meta, with sample values) in `src/lib/messages.ts`. `notify()` sends WhatsApp only with WHATSAPP_ENABLED=true AND the
-  event's approved template SID (`WHATSAPP_TEMPLATE_*` env vars), never free text (except `system.test`). Events marked
+  event's approved template name (`WHATSAPP_TEMPLATE_*` env vars; suggested names in `messages.ts`), never free text
+  (except `system.test`, which only reaches a number that wrote to the business in the last 24 h). Events marked
   `fallback: "EMAIL"` (due tomorrow, overdue, expense decided) go by email when WhatsApp didn't, so an email-only pilot
   works. A `ref` on a message makes it send once per address (dedupe via the Notification payload). Email in
   `src/lib/email.ts`: Resend or SendGrid over HTTP (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`). Every email is sent as
   plain text plus branded HTML built from that text by `src/lib/email-html.ts` (a link alone on a line becomes a button, "• " lines a
   list, ALL-CAPS lines headings; logo inline via CID from `email-logo.ts`), so wording stays plain text. Without a key it's
-  log-only. Twilio delivery callbacks: `/api/webhooks/twilio` (signature-checked; only set when APP_URL is https).
+  log-only. WhatsApp sends via Graph API `/{WHATSAPP_PHONE_NUMBER_ID}/messages` (`WHATSAPP_ACCESS_TOKEN`, a system-user
+  token). Delivery receipts: `/api/webhooks/whatsapp` (GET = Meta's verify-token handshake, POST checked with
+  `X-Hub-Signature-256` against `WHATSAPP_APP_SECRET`); the webhook URL is set once in the Meta app dashboard.
   Scheduled jobs (`vercel.json`, 06:00 UTC = 07:00 Lagos; `/api/cron/*`, Bearer `CRON_SECRET`): daily = one digest per
   person of tasks due tomorrow and tasks that became overdue yesterday (assignee + the project's PM), invoices 1/7/14/30
   days late to accounts (directors if no accounts), and to clients only if setting `invoice_client_reminders` = "on";
@@ -159,7 +163,7 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
    or reset links fail.
 2. All five features are built. To switch notifications on: verify the sending domain in Resend (chosen 15 Dec 2026), set
    `EMAIL_PROVIDER`/`EMAIL_API_KEY`/`EMAIL_FROM`; submit the five WhatsApp templates (Admin › Notifications shows them)
-   and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
+   (in Meta's WhatsApp Manager) and fill `WHATSAPP_TEMPLATE_*` with their names once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
 3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
    Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
    Live DB cleared on 23 Dec 2026 after the client demo (`testdata:remove -- --users`): only the developer's director
@@ -199,5 +203,5 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
 - Next.js 16: read `node_modules/next/dist/docs/` before using an API (see AGENTS.md). Pages reading cookies or the DB need
   a Suspense boundary (`loading.tsx`) or the build fails with "uncached or runtime data during prerendering".
 - `tsconfig` target is ES2022 (BigInt literals need ≥ ES2020).
-- `WHATSAPP_ENABLED=false` until Meta approves the sender and templates. Business-initiated WhatsApp messages must use approved templates (`contentSid`).
+- `WHATSAPP_ENABLED=false` until Meta approves the sender and templates. Business-initiated WhatsApp messages must use approved templates (by name + language).
 - npm warns that it skipped install scripts. `postinstall` runs `prisma generate`; run `npx prisma generate` manually if the client seems stale.

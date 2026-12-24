@@ -1,40 +1,47 @@
 // Wording of every notification, email and WhatsApp side by side.
 //
-// WhatsApp messages the business starts must use a template Meta has approved. Submit each body below in Twilio
-// (Messaging › Content Template Builder, category "Utility", language English), then put its Content SID (HX…) in
-// the env var named next to it. Until a template's SID is set, that WhatsApp message is skipped; email still goes.
+// WhatsApp messages the business starts must use a template Meta has approved. Create each one below in Meta's
+// WhatsApp Manager (Message templates: category "Utility", language English, the suggested name, this body), and once
+// it's approved put its name in the env var named next to it. Until that's set, the WhatsApp message is skipped;
+// email still goes.
 // Meta's rules, which these follow: no variable at the very start or end, variables never empty, no line breaks
-// inside a variable.
+// inside a variable. Keep the wording plainly about the person's own task or expense ("your tasks", "in Maple Maven
+// Operations"): vaguer wording ("a reminder that…", "See the details:") was flagged by Meta as marketing.
 
 import type { NotificationEvent } from "./notify-events";
 
-export type WhatsAppTemplate = { envVar: string; body: string; sample: Record<string, string> };
+export type WhatsAppTemplate = { envVar: string; name: string; body: string; sample: Record<string, string> };
 
 export const WHATSAPP_TEMPLATES: Partial<Record<NotificationEvent, WhatsAppTemplate>> = {
   "task.assigned": {
     envVar: "WHATSAPP_TEMPLATE_TASK_ASSIGNED",
-    body: "Hello {{1}}, {{2}} has given you a new task on {{3}}:\n{{4}}\nDue: {{5}}\n\nOpen it here: {{6}}\n— Maple Maven Designs",
-    sample: { 1: "Chinedu", 2: "Amaka Obi", 3: "LAG-2026-001", 4: "Fix the roof flashing", 5: "12 Dec 2026", 6: "https://ops.example.com/tasks/abc" },
+    name: "task_assigned",
+    body: "Hello {{1}}, {{2}} has assigned you a new task on project {{3}}:\n{{4}}\nDue: {{5}}\n\nPlease view it in Maple Maven Operations: {{6}}\nThank you.",
+    sample: { 1: "Chinedu", 2: "Amaka Obi", 3: "LAG-2026-001", 4: "Fix the roof flashing", 5: "12 Dec 2026", 6: "https://maple-maven-hub.vercel.app/tasks" },
   },
   "task.due_tomorrow": {
     envVar: "WHATSAPP_TEMPLATE_TASK_DUE_TOMORROW",
-    body: "Hello {{1}}, a reminder that {{2}} due tomorrow, {{3}}:\n{{4}}\n\nSee the details: {{5}}\n— Maple Maven Designs",
-    sample: { 1: "Chinedu", 2: "2 of your tasks are", 3: "12 Dec 2026", 4: "Fix the roof flashing (LAG-2026-001); Order sand (LAG-2026-001)", 5: "https://ops.example.com/tasks" },
+    name: "task_due_tomorrow",
+    body: "Hello {{1}}, here are your tasks due tomorrow, {{2}}:\n{{3}}\n\nPlease update their status in Maple Maven Operations: {{4}}\nThank you.",
+    sample: { 1: "Chinedu", 2: "12 Dec 2026", 3: "Fix the roof flashing (LAG-2026-001); Order sand (LAG-2026-001)", 4: "https://maple-maven-hub.vercel.app/tasks" },
   },
   "task.overdue": {
     envVar: "WHATSAPP_TEMPLATE_TASK_OVERDUE",
-    body: "Hello {{1}}, {{2}} now overdue:\n{{3}}\n\nPlease update the status, or say what is blocking it: {{4}}\n— Maple Maven Designs",
-    sample: { 1: "Chinedu", 2: "your task is", 3: "Fix the roof flashing (LAG-2026-001)", 4: "https://ops.example.com/tasks" },
+    name: "task_overdue",
+    body: "Hello {{1}}, here are your tasks that are now overdue:\n{{2}}\n\nPlease update their status, or note what is blocking them, in Maple Maven Operations: {{3}}\nThank you.",
+    sample: { 1: "Chinedu", 2: "Fix the roof flashing (LAG-2026-001)", 3: "https://maple-maven-hub.vercel.app/tasks" },
   },
   "expense.submitted": {
     envVar: "WHATSAPP_TEMPLATE_EXPENSE_SUBMITTED",
-    body: "Hello {{1}}, an expense needs your {{2}}:\n{{3}} on {{4}}, {{5}}, logged by {{6}}.\n\nReview it here: {{7}}\n— Maple Maven Designs",
-    sample: { 1: "Amaka", 2: "approval", 3: "₦180,000.00", 4: "LAG-2026-001", 5: "Cement, 40 bags", 6: "Chinedu Eze", 7: "https://ops.example.com/expenses/abc" },
+    name: "expense_submitted",
+    body: "Hello {{1}}, an expense on project {{2}} is waiting for your {{3}}:\nAmount: {{4}}\nFor: {{5}}\nLogged by: {{6}}\n\nPlease review it in Maple Maven Operations: {{7}}\nThank you.",
+    sample: { 1: "Amaka", 2: "LAG-2026-001", 3: "approval", 4: "₦180,000.00", 5: "Cement, 40 bags", 6: "Chinedu Eze", 7: "https://maple-maven-hub.vercel.app/expenses" },
   },
   "expense.decided": {
     envVar: "WHATSAPP_TEMPLATE_EXPENSE_DECIDED",
-    body: "Hello {{1}}, your expense of {{2}} on {{3}} ({{4}}) was {{5}} by {{6}}.\n\nSee the details: {{7}}\n— Maple Maven Designs",
-    sample: { 1: "Chinedu", 2: "₦180,000.00", 3: "LAG-2026-001", 4: "Cement, 40 bags", 5: "approved", 6: "Amaka Obi", 7: "https://ops.example.com/expenses/abc" },
+    name: "expense_decided",
+    body: "Hello {{1}}, your expense on project {{2}} has been {{3}} by {{4}}.\nAmount: {{5}}\nFor: {{6}}\n\nSee the details in Maple Maven Operations: {{7}}\nThank you.",
+    sample: { 1: "Chinedu", 2: "LAG-2026-001", 3: "approved", 4: "Amaka Obi", 5: "₦180,000.00", 6: "Cement, 40 bags", 7: "https://maple-maven-hub.vercel.app/expenses" },
   },
 };
 
@@ -82,7 +89,7 @@ export function tasksDueTomorrow(p: { to: string; tasks: TaskLine[]; date: strin
   return {
     subject: p.tasks.length === 1 ? `Due tomorrow: ${p.tasks[0].title}` : `${p.tasks.length} tasks due tomorrow`,
     text: `Hello ${first(p.to)},\n\nA reminder that ${phrase} due tomorrow, ${p.date}:\n${list.map((l) => `• ${l}`).join("\n")}\n\n${link}${sign}`,
-    whatsappVars: [first(p.to), phrase, p.date, waVar(list.join("; "), 600), link],
+    whatsappVars: [first(p.to), p.date, waVar(list.join("; "), 600), link],
   };
 }
 
@@ -93,7 +100,7 @@ export function tasksOverdue(p: { to: string; tasks: TaskLine[]; forPm: boolean 
   return {
     subject: p.tasks.length === 1 ? `Overdue: ${p.tasks[0].title}` : `${p.tasks.length} tasks are now overdue`,
     text: `Hello ${first(p.to)},\n\n${phrase[0].toUpperCase()}${phrase.slice(1)} now overdue:\n${list.map((l) => `• ${l}`).join("\n")}\n\nPlease update the status, or say what is blocking it:\n${link}${sign}`,
-    whatsappVars: [first(p.to), phrase, waVar(list.join("; "), 600), link],
+    whatsappVars: [first(p.to), waVar(list.join("; "), 600), link],
   };
 }
 
@@ -109,7 +116,7 @@ export function expenseSubmitted(p: {
     text: `Hello ${first(p.to)},\n\nAn expense needs your ${need}:\n${p.amount} on ${p.projectCode}, ${p.description}, logged by ${p.by}.${
       p.directorSignOff ? "\nIt has been approved once but is above the sign-off limit." : ""
     }\n\n${link}${sign}`,
-    whatsappVars: [first(p.to), need, p.amount, p.projectCode, waVar(p.description, 200), p.by, link],
+    whatsappVars: [first(p.to), p.projectCode, need, p.amount, waVar(p.description, 200), p.by, link],
   };
 }
 
@@ -122,7 +129,7 @@ export function expenseDecided(p: {
     text: `Hello ${first(p.to)},\n\nYour expense of ${p.amount} on ${p.projectCode} (${p.description}) was ${p.verdict} by ${p.by}.${
       p.note ? `\n\nTheir note: ${p.note}` : ""
     }\n\n${link}${sign}`,
-    whatsappVars: [first(p.to), p.amount, p.projectCode, waVar(p.description, 200), p.verdict, p.by, link],
+    whatsappVars: [first(p.to), p.projectCode, p.verdict, p.by, p.amount, waVar(p.description, 200), link],
   };
 }
 
