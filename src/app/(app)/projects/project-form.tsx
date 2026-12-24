@@ -16,7 +16,7 @@ export type ProjectFormProps = {
   pms: Option[];
   clients: Option[];
   statuses: Option[];
-  /** For a PM editing their own project: code, site, PM and budget are shown but only a director changes them. */
+  /** For a PM editing their own project: code, site and PM are shown read-only; the budget is hidden. */
   directorFieldsLocked?: boolean;
   submitLabel: string;
   cancelHref: string;
@@ -93,12 +93,14 @@ function Fields({
         </Field>
       )}
 
-      <Field id="budget" label="Budget (₦)" required error={errors.budget}
-        help={locked ? "Only a director can change the budget." : budgetPreview(budget)}>
-        <input className="input ds-mono text-lg font-semibold" id="budget" name="budget" inputMode="decimal" value={budget}
-          onChange={(e) => setBudget(e.target.value)} placeholder="0.00" disabled={locked} required
-          {...invalid("budget", errors.budget)} />
-      </Field>
+      {/* PMs don't see budgets, so the field is left out of their form; the server keeps the current budget. */}
+      {!locked && (
+        <Field id="budget" label="Budget (₦)" required error={errors.budget} help={budgetPreview(budget)}>
+          <input className="input ds-mono text-lg font-semibold" id="budget" name="budget" inputMode="decimal" value={budget}
+            onChange={(e) => setBudget(e.target.value)} placeholder="0.00" required
+            {...invalid("budget", errors.budget)} />
+        </Field>
+      )}
 
       <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-2 sm:gap-3">
         <Field id="startDate" label="Start date" required error={errors.startDate}>

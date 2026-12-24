@@ -25,12 +25,20 @@ const LIST_LIMIT = 15;
 
 // ---------- Overview ----------
 
-export async function OverviewTab({ project }: { project: Pick<Project, "id" | "budgetKobo" | "description"> }) {
+export async function OverviewTab({ project, showBudget }: { project: Pick<Project, "id" | "budgetKobo" | "description">; showBudget: boolean }) {
   const spent = (await approvedSpendByProject([project.id])).get(project.id) ?? 0n;
   const { remaining, over, pct } = budgetFigures(project.budgetKobo, spent);
 
   return (
     <div className="flex flex-col gap-5">
+      {!showBudget ? (
+        <div className="card">
+          <h2 className="mb-3 text-[14.5px]">Spend</h2>
+          <dl className="grid grid-cols-3 gap-2">
+            <BudgetFigure label="Spent (approved)" value={formatNairaShort(spent)} title={formatNaira(spent)} />
+          </dl>
+        </div>
+      ) : (
       <div className="card">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-[14.5px]">Budget</h2>
@@ -50,6 +58,7 @@ export async function OverviewTab({ project }: { project: Pick<Project, "id" | "
           />
         </dl>
       </div>
+      )}
 
       <div className="card">
         <h2 className="mb-2.5 text-[14.5px]">Description</h2>

@@ -36,7 +36,7 @@ export default async function EditProjectPage(props: PageProps<"/projects/[id]/e
           clientId: project.clientId ?? "",
           newClientName: "",
           status: project.status,
-          budget: koboToInput(project.budgetKobo),
+          budget: can.seeBudgets(user) ? koboToInput(project.budgetKobo) : "", // PMs don't see budgets
           startDate: toDateInput(project.startDate),
           endDate: toDateInput(project.endDate),
           description: project.description ?? "",

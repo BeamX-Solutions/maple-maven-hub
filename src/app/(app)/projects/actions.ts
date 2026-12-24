@@ -94,7 +94,10 @@ export async function updateProject(
   }
 
   const result = await validate(values);
-  if ("errors" in result) return fail({ errors: result.errors });
+  if ("errors" in result) {
+    if (!isDirector) values.budget = ""; // PMs don't see budgets, so it isn't sent back to their form
+    return fail({ errors: result.errors });
+  }
   const p = result.data;
 
   try {

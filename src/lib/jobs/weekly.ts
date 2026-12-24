@@ -92,7 +92,7 @@ export async function runWeeklySummary(now = new Date()): Promise<JobReport> {
     if (mine.length === 0) continue;
     tally(report, await notify("site.weekly_summary", contact(pm), {
       subject: `Your projects this week: ${range}`,
-      text: compose(pm.name, range, mine, ""),
+      text: compose(pm.name, range, mine, "", false),
       ref,
     }));
   }
@@ -120,7 +120,8 @@ async function invoiceSummary(todayStart: Date): Promise<string> {
   return `INVOICES\n${open.length} unpaid, ${formatNairaShort(outstanding)} outstanding${lateCount ? `; ${lateCount} overdue, ${formatNairaShort(late)}` : ""}.\n${process.env.APP_URL ?? ""}/invoices?status=open`;
 }
 
-function compose(name: string, range: string, stats: ProjectStats[], invoiceLine: string): string {
+/** `showBudget` is false for PMs, who see what was spent but not the budget (as in the app). */
+function compose(name: string, range: string, stats: ProjectStats[], invoiceLine: string, showBudget = true): string {
   const out = [`Hello ${name.split(" ")[0]},`, "", `Here is the week of ${range}.`, ""];
   if (stats.length === 0) out.push("No live projects.", "");
   const sites = [...new Set(stats.map((s) => s.site))];
@@ -130,7 +131,9 @@ function compose(name: string, range: string, stats: ProjectStats[], invoiceLine
       out.push(`${s.code} · ${s.name} (${PROJECT_STATUS[s.status].label})`);
       out.push(`  Tasks: ${s.done} done this week, ${s.open} open${s.overdue ? `, ${s.overdue} OVERDUE` : ""}`);
       out.push(
-        `  Spend: ${formatNairaShort(s.loggedKobo)} logged this week, ${s.overBudget ? "OVER BUDGET" : `${Math.round(s.budgetPct)}% of budget used`}${
+        `  Spend: ${formatNairaShort(s.loggedKobo)} logged this week${
+          showBudget ? `, ${s.overBudget ? "OVER BUDGET" : `${Math.round(s.budgetPct)}% of budget used`}` : ""
+        }${
           s.awaiting ? `, ${s.awaiting} awaiting approval` : ""
         }`,
       );

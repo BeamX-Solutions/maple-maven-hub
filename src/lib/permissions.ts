@@ -59,6 +59,8 @@ export function invoiceScope(actor: Actor): Prisma.InvoiceWhereInput | null {
 
 export const can = {
   createProject: (a: Actor) => a.role === "DIRECTOR",
+  /** Budgets, what's left and "over budget" are for directors and accounts. PMs see what was spent, not the budget. */
+  seeBudgets: (a: Actor) => a.role === "DIRECTOR" || a.role === "ACCOUNTS",
   manageUsers: (a: Actor) => a.role === "DIRECTOR",
   planProject: (a: Actor, p: Pick<Project, "pmId">) =>
     a.role === "DIRECTOR" || (a.role === "PROJECT_MANAGER" && p.pmId === a.id),

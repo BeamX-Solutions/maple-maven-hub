@@ -83,6 +83,7 @@ async function OfficeDashboard({ user }: { user: User }) {
 
   const spentBy = await approvedSpendByProject(projects.map((p) => p.id));
 
+  const showBudget = can.seeBudgets(user);
   const activeCount = projects.filter((p) => p.status === "ACTIVE").length;
   const budgetCommitted = projects.filter((p) => p.status !== "CANCELLED").reduce((sum, p) => sum + p.budgetKobo, 0n);
   const approvedSpend = [...spentBy.values()].reduce((sum, v) => sum + v, 0n);
@@ -96,10 +97,10 @@ async function OfficeDashboard({ user }: { user: User }) {
 
   return (
     <>
-      <div className="mb-6.5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={`mb-6.5 grid grid-cols-2 gap-3 ${showBudget ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
         <StatTile value={String(activeCount)} label="Active projects" />
         <StatTile value={String(overdueCount)} label="Overdue tasks" warn={overdueCount > 0} />
-        <StatTile value={formatNairaShort(budgetCommitted)} label="Budget committed" />
+        {showBudget && <StatTile value={formatNairaShort(budgetCommitted)} label="Budget committed" />}
         <StatTile value={formatNairaShort(approvedSpend)} label="Approved spend" />
       </div>
 
@@ -189,7 +190,7 @@ async function OfficeDashboard({ user }: { user: User }) {
                   pm={p.pm.name}
                   status={p.status}
                   overdue={p._count.tasks}
-                  budget={p.budgetKobo}
+                  budget={showBudget ? p.budgetKobo : null}
                   spent={spentBy.get(p.id) ?? 0n}
                 />
               ))}
@@ -232,10 +233,12 @@ function ProjectRow(p: {
   pm: string;
   status: keyof typeof PROJECT_STATUS;
   overdue: number;
-  budget: bigint;
+  /** Null for people who don't see budgets (PMs): the row shows spend only. */
+  budget: bigint | null;
   spent: bigint;
 }) {
-  const { remaining, over, pct } = budgetFigures(p.budget, p.spent);
+  const { remaining, over, pct } = budgetFigures(p.budget ?? 0n, p.spent);
+  const showBudget = p.budget !== null;
 
   return (
     <li>
@@ -256,16 +259,20 @@ function ProjectRow(p: {
         </div>
         <div className="flex flex-wrap justify-end gap-1.5">
           <StatusBadge meta={PROJECT_STATUS[p.status]} />
-          {over && <FlagBadge>Over budget</FlagBadge>}
+          {showBudget && over && <FlagBadge>Over budget</FlagBadge>}
         </div>
       </div>
-      <div className={`budget-bar ${over ? "is-over" : ""}`} role="img" aria-label={`${Math.round(pct)}% of budget spent`}>
-        <span style={{ width: `${over ? 100 : pct}%` }} />
-      </div>
+      {showBudget ? (
+        <div className={`budget-bar ${over ? "is-over" : ""}`} role="img" aria-label={`${Math.round(pct)}% of budget spent`}>
+          <span style={{ width: `${over ? 100 : pct}%` }} />
+        </div>
+      ) : (
+        <span className="hidden md:block" />
+      )}
       <dl className="grid grid-cols-3 gap-2 md:grid-cols-[repeat(3,110px)]">
-        <Figure label="Budget" value={formatNairaShort(p.budget)} />
+        {showBudget && <Figure label="Budget" value={formatNairaShort(p.budget!)} />}
         <Figure label="Spent" value={formatNairaShort(p.spent)} />
-        <Figure label={over ? "Over by" : "Remaining"} value={formatNairaShort(over ? -remaining : remaining)} warn={over} />
+        {showBudget && <Figure label={over ? "Over by" : "Remaining"} value={formatNairaShort(over ? -remaining : remaining)} warn={over} />}
       </dl>
     </Link>
     </li>

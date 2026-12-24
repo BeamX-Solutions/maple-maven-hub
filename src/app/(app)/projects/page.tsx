@@ -13,8 +13,9 @@ import { UrlFilters } from "@/components/url-filters";
 
 export const metadata: Metadata = { title: "Projects" };
 
-// Columns: code, project, site, PM, status, budget, spent, remaining.
+// Columns: code, project, site, PM, status, budget, spent, remaining. PMs don't see budgets: no budget or remaining.
 const COLS = { "--dt-cols": "1.1fr 1.6fr 0.8fr 0.9fr 0.8fr 0.9fr 0.9fr 0.9fr" } as React.CSSProperties;
+const COLS_NO_BUDGET = { "--dt-cols": "1.1fr 1.8fr 0.9fr 1fr 0.9fr 0.9fr" } as React.CSSProperties;
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
 
@@ -28,6 +29,7 @@ export default async function ProjectsPage(props: PageProps<"/projects">) {
   const statusParam = one(params.status);
   const status = statusParam in PROJECT_STATUS ? (statusParam as ProjectStatus) : "";
   const showPmFilter = user.role !== "PROJECT_MANAGER"; // a PM only ever sees their own
+  const showBudget = can.seeBudgets(user);
 
   const filters: Prisma.ProjectWhereInput[] = [projectScope(user)];
   if (q) filters.push({ OR: [{ name: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] });
@@ -125,22 +127,22 @@ export default async function ProjectsPage(props: PageProps<"/projects">) {
           )}
         </div>
       ) : (
-        <div style={COLS}>
+        <div style={showBudget ? COLS : COLS_NO_BUDGET}>
           <div className="dt-head" aria-hidden="true">
             <span>Code</span>
             <span>Project</span>
             <span>Site</span>
             <span>PM</span>
             <span>Status</span>
-            <span>Budget</span>
+            {showBudget && <span>Budget</span>}
             <span>Spent</span>
-            <span>Remaining</span>
+            {showBudget && <span>Remaining</span>}
           </div>
           <ul className="flex flex-col gap-2.5 min-[900px]:gap-1.5">
             {projects.map((p) => {
               const spent = spentBy.get(p.id) ?? 0n;
               const { remaining, over } = budgetFigures(p.budgetKobo, spent);
-              const warn = over ? "text-red-fg" : "";
+              const warn = showBudget && over ? "text-red-fg" : "";
               return (
                 <li key={p.id}>
                   <Link href={`/projects/${p.id}`} className="dt-row card-interactive">
@@ -153,15 +155,19 @@ export default async function ProjectsPage(props: PageProps<"/projects">) {
                     <Cell label="Status">
                       <StatusBadge meta={PROJECT_STATUS[p.status]} />
                     </Cell>
-                    <Cell label="Budget" num>
-                      {formatNairaShort(p.budgetKobo)}
-                    </Cell>
+                    {showBudget && (
+                      <Cell label="Budget" num>
+                        {formatNairaShort(p.budgetKobo)}
+                      </Cell>
+                    )}
                     <Cell label="Spent" num className={warn}>
                       {formatNairaShort(spent)}
                     </Cell>
-                    <Cell label="Remaining" num className={warn}>
-                      {formatNairaShort(remaining)}
-                    </Cell>
+                    {showBudget && (
+                      <Cell label="Remaining" num className={warn}>
+                        {formatNairaShort(remaining)}
+                      </Cell>
+                    )}
                   </Link>
                 </li>
               );
