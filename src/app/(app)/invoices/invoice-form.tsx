@@ -29,7 +29,8 @@ export function InvoiceForm(props: InvoiceFormProps) {
 
 type Row = LineValues & { key: number };
 let nextKey = 1;
-const blankRow = (): Row => ({ key: nextKey++, description: "", quantity: "1", unitPrice: "" });
+const blankRow = (): Row => ({ key: nextKey++, heading: false, description: "", quantity: "1", unitPrice: "" });
+const headingRow = (): Row => ({ key: nextKey++, heading: true, description: "", quantity: "", unitPrice: "" });
 
 function Fields({
   initial,
@@ -140,10 +141,10 @@ function Fields({
             {errors.lines}
           </p>
         )}
-        <div className="hidden grid-cols-[1fr_90px_150px_140px_40px] gap-2 px-1 pb-1.5 text-xs font-semibold text-muted md:grid" aria-hidden="true">
-          <span>Description</span>
-          <span className="text-right">Qty</span>
-          <span className="text-right">Unit price (₦)</span>
+        <div className="hidden grid-cols-[1fr_150px_90px_140px_40px] gap-2 px-1 pb-1.5 text-xs font-semibold text-muted md:grid" aria-hidden="true">
+          <span>Item</span>
+          <span className="text-right">Price (₦)</span>
+          <span className="text-right">Quantity</span>
           <span className="text-right">Amount</span>
           <span />
         </div>
@@ -152,36 +153,64 @@ function Fields({
             const e = (f: string) => errors[`lines.${i}.${f}`];
             const id = (f: string) => `line-${r.key}-${f}`;
             const rowErrors = [e("description"), e("quantity"), e("unitPrice")].filter(Boolean);
+            const remove = (
+              <button type="button" className="btn-icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1}
+                onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
+                <TrashIcon className="icon icon-sm" />
+              </button>
+            );
+            if (r.heading) {
+              return (
+                <li key={r.key} className="rounded-md border border-border bg-surface-2 p-3 md:mt-2 md:border-0 md:bg-transparent md:p-0">
+                  {/* Quantity and price keep the form's lists in step; a heading has neither. */}
+                  <input type="hidden" name="lineKind" value="heading" />
+                  <input type="hidden" name="lineQuantity" value="" />
+                  <input type="hidden" name="lineUnitPrice" value="" />
+                  <div className="grid grid-cols-[1fr_40px] items-start gap-2">
+                    <div>
+                      <label className="field-label md:sr-only" htmlFor={id("d")}>Heading</label>
+                      <input className="input font-semibold uppercase" id={id("d")} name="lineDescription" value={r.description}
+                        maxLength={500} placeholder="Section heading, e.g. Gypsum board installation"
+                        onChange={(ev) => update(r.key, { description: ev.target.value })}
+                        aria-invalid={e("description") ? true : undefined} />
+                    </div>
+                    <div className="flex justify-end md:h-[42px] md:items-center">{remove}</div>
+                  </div>
+                  {rowErrors.length > 0 && (
+                    <p className="field-error">
+                      <AlertIcon className="icon icon-sm" />
+                      {rowErrors.join(" ")}
+                    </p>
+                  )}
+                </li>
+              );
+            }
             return (
               <li key={r.key} className="rounded-md border border-border p-3 md:border-0 md:p-0">
-                <div className="grid grid-cols-[1fr_1fr] gap-2 md:grid-cols-[1fr_90px_150px_140px_40px] md:items-start">
+                <input type="hidden" name="lineKind" value="item" />
+                <div className="grid grid-cols-[1fr_1fr] gap-2 md:grid-cols-[1fr_150px_90px_140px_40px] md:items-start">
                   <div className="col-span-2 md:col-span-1">
-                    <label className="field-label md:sr-only" htmlFor={id("d")}>Line {i + 1} description</label>
+                    <label className="field-label md:sr-only" htmlFor={id("d")}>Line {i + 1} item</label>
                     <input className="input" id={id("d")} name="lineDescription" value={r.description} maxLength={500}
-                      placeholder="e.g. 225mm sandcrete blocks" onChange={(ev) => update(r.key, { description: ev.target.value })}
+                      placeholder="e.g. Board (12mm)" onChange={(ev) => update(r.key, { description: ev.target.value })}
                       aria-invalid={e("description") ? true : undefined} />
+                  </div>
+                  <div>
+                    <label className="field-label md:sr-only" htmlFor={id("p")}>Price (₦)</label>
+                    <input className="input ds-mono text-right" id={id("p")} name="lineUnitPrice" inputMode="decimal" value={r.unitPrice}
+                      placeholder="0.00" onChange={(ev) => update(r.key, { unitPrice: ev.target.value })}
+                      aria-invalid={e("unitPrice") ? true : undefined} />
                   </div>
                   <div>
                     <label className="field-label md:sr-only" htmlFor={id("q")}>Quantity</label>
                     <input className="input ds-mono text-right" id={id("q")} name="lineQuantity" inputMode="decimal" value={r.quantity}
                       onChange={(ev) => update(r.key, { quantity: ev.target.value })} aria-invalid={e("quantity") ? true : undefined} />
                   </div>
-                  <div>
-                    <label className="field-label md:sr-only" htmlFor={id("p")}>Unit price (₦)</label>
-                    <input className="input ds-mono text-right" id={id("p")} name="lineUnitPrice" inputMode="decimal" value={r.unitPrice}
-                      placeholder="0.00" onChange={(ev) => update(r.key, { unitPrice: ev.target.value })}
-                      aria-invalid={e("unitPrice") ? true : undefined} />
-                  </div>
                   <p className="ds-mono flex h-full items-center text-sm font-semibold md:h-[42px] md:justify-end">
                     <span className="mr-2 font-sans text-xs font-normal text-muted md:hidden">Amount</span>
                     {amounts[i] === null ? "—" : formatNaira(amounts[i]!)}
                   </p>
-                  <div className="flex justify-end md:h-[42px] md:items-center">
-                    <button type="button" className="btn-icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1}
-                      onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
-                      <TrashIcon className="icon icon-sm" />
-                    </button>
-                  </div>
+                  <div className="flex justify-end md:h-[42px] md:items-center">{remove}</div>
                 </div>
                 {rowErrors.length > 0 && (
                   <p className="field-error">
@@ -193,11 +222,18 @@ function Fields({
             );
           })}
         </ol>
-        <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setRows((rs) => [...rs, blankRow()])}
-          disabled={rows.length >= 100}>
-          <PlusIcon className="icon icon-sm" />
-          Add line
-        </button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows((rs) => [...rs, blankRow()])}
+            disabled={rows.length >= 100}>
+            <PlusIcon className="icon icon-sm" />
+            Add line
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows((rs) => [...rs, headingRow()])}
+            disabled={rows.length >= 100}>
+            <PlusIcon className="icon icon-sm" />
+            Add heading
+          </button>
+        </div>
 
         <dl className="mt-3 ml-auto flex max-w-[320px] flex-col gap-1.5 border-t border-border pt-3 text-sm">
           <Total label="Subtotal" value={formatNaira(totals.net)} />
@@ -226,6 +262,7 @@ function Fields({
 }
 
 function lineAmount(r: LineValues): bigint | null {
+  if (r.heading) return null;
   const q = parseQuantity(r.quantity);
   if (q === null || !r.unitPrice.trim()) return null;
   try {

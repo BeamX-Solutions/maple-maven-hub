@@ -64,3 +64,15 @@ export async function removeObjects(paths: string[]): Promise<void> {
   const { error } = await sb.storage.from(ATTACHMENTS_BUCKET).remove(paths);
   if (error) console.error("storage remove failed", error.message);
 }
+
+/** A private file's bytes, or null if it's missing or Storage isn't configured. */
+export async function downloadObject(path: string): Promise<Uint8Array | null> {
+  const sb = supabaseService();
+  if (!sb) return null;
+  const { data, error } = await sb.storage.from(ATTACHMENTS_BUCKET).download(path);
+  if (error || !data) {
+    console.error("storage download failed", path, error?.message);
+    return null;
+  }
+  return new Uint8Array(await data.arrayBuffer());
+}

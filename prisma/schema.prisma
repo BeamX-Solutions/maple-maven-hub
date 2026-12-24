@@ -303,6 +303,8 @@ model InvoiceLine {
   quantity      Decimal @db.Decimal(12, 2)
   unitPriceKobo BigInt
   order         Int
+  /// A section title such as "GYPSUM BOARD INSTALLATION": description only, stored with quantity 0 and price 0.
+  isHeading     Boolean @default(false)
 }
 
 model Payment {
@@ -341,7 +343,7 @@ model Notification {
 
 // Settings that accounts and directors confirm, changeable without new code.
 model Setting {
-  key       String   @id // director_approval_limit_kobo, vat_rate_bp, invoice_prefix
+  key       String   @id // director_approval_limit_kobo, vat_rate_bp, invoice_* (see src/lib/settings.ts)
   value     String
   updatedAt DateTime @updatedAt
 }

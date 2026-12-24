@@ -12,7 +12,7 @@ import { formatNaira, nairaToKobo } from "@/lib/money";
 import { notify } from "@/lib/notify";
 import { can, invoiceScope } from "@/lib/permissions";
 import { renderInvoicePdf } from "@/lib/pdf/invoice-pdf";
-import { invoicePrefix } from "@/lib/settings";
+import { invoiceNumbering } from "@/lib/settings";
 import { readInvoiceValues, validateInvoice, type InvoiceFormErrors, type InvoiceFormValues, type InvoiceInput } from "./invoice-input";
 import { loadInvoicePdfData } from "./pdf-data";
 
@@ -49,7 +49,13 @@ function clientConnect(client: InvoiceInput["client"]) {
 }
 
 const lineRows = (lines: InvoiceInput["lines"]) =>
-  lines.map((l, order) => ({ description: l.description, quantity: new Prisma.Decimal(l.quantity), unitPriceKobo: l.unitPriceKobo, order }));
+  lines.map((l, order) => ({
+    description: l.description,
+    quantity: new Prisma.Decimal(l.quantity),
+    unitPriceKobo: l.unitPriceKobo,
+    isHeading: l.isHeading,
+    order,
+  }));
 
 // ---------- Drafts ----------
 
@@ -129,13 +135,13 @@ export async function issueInvoice(id: string): Promise<InvoiceActionState> {
   if (inv.dueDate < today.start) return { error: "The due date has passed. Edit the draft and set a new one first." };
   if (inv.lines.length === 0) return { error: "Add at least one line item first." };
 
-  const prefix = await invoicePrefix();
+  const numbering = await invoiceNumbering();
   const year = Number(toDateInput(today.start).slice(0, 4));
   let number: string | null = null;
   for (let attempt = 0; attempt < 3 && !number; attempt++) {
     try {
       number = await db.$transaction(async (tx) => {
-        const next = await nextInvoiceNumber(tx, prefix, year);
+        const next = await nextInvoiceNumber(tx, numbering, year);
         const { count } = await tx.invoice.updateMany({
           where: { id, status: "DRAFT" },
           data: { number: next, status: "SENT", issueDate: today.start },

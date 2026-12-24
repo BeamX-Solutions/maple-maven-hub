@@ -14,12 +14,19 @@ export type InvoicePdfData = {
   vatRateBp: number;
   client: { name: string; email: string | null; phone: string | null; address: string | null };
   project: { code: string; name: string };
-  lines: { description: string; quantity: string; unitPriceKobo: bigint; amountKobo: bigint }[];
+  /** `heading` lines are section titles: description only. */
+  lines: { heading: boolean; description: string; quantity: string; unitPriceKobo: bigint; amountKobo: bigint }[];
   totals: { net: bigint; vat: bigint; gross: bigint; paid: bigint; balance: bigint };
   notes: string | null;
-  /** Free text from settings, one item per line. Either may be empty. */
+  /** The company's legal name: printed in the header and on the signature block. */
+  companyName: string;
+  /** Free text from settings, one item per line. Any may be empty. */
   company: string;
   payment: string;
+  /** Contract wording printed above the signature (the invoice doubles as the contract). */
+  terms: string;
+  /** Signature image (PNG or JPEG) for issued invoices; null on drafts and void ones, or if none is set. */
+  signature: Uint8Array | null;
 };
 
 // A4 in points. Brand colours from the website and letterhead: logo gold #C0A080 for rules, a deeper gold for
@@ -44,18 +51,29 @@ const STAMP: Partial<Record<InvoicePdfData["status"], { text: string; color: Ret
   VOID: { text: "VOID", color: rgb(0.72, 0.15, 0.15) },
 };
 
-// Table columns: description, qty, unit price, amount (right edges for the numbers).
-const COL_QTY_R = 318;
-const COL_PRICE_R = 430;
+// Table columns, in the order on Maple Maven's own invoices: item, price, quantity, amount (right edges for numbers).
+const COL_PRICE_R = 372;
+const COL_QTY_R = 430;
 const COL_AMT_R = W - M;
-const DESC_W = 215;
+const DESC_W = 218;
 
-/** NGN 1,234,567.89. The brand fonts have no ₦ glyph. */
+/** ₦1,234,567.89. The brand fonts have no ₦ glyph, so `text` draws it (see drawNaira). */
 function money(kobo: bigint): string {
   const neg = kobo < 0n;
   const abs = neg ? -kobo : kobo;
   const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${neg ? "-" : ""}NGN ${whole}.${(abs % 100n).toString().padStart(2, "0")}`;
+  return `${neg ? "-" : ""}₦${whole}.${(abs % 100n).toString().padStart(2, "0")}`;
+}
+
+const NAIRA = "₦";
+
+/** Width of the drawn ₦: the font's N plus a little room for the strokes to overhang. */
+const nairaWidth = (font: PDFFont, size: number) => font.widthOfTextAtSize("N", size) + size * 0.12;
+
+/** Width of a sanitised string, counting each ₦ as drawn. */
+function measure(font: PDFFont, s: string, size: number): number {
+  const parts = s.split(NAIRA);
+  return parts.reduce((w, part) => w + (part ? font.widthOfTextAtSize(part, size) : 0), 0) + (parts.length - 1) * nairaWidth(font, size);
 }
 
 function quantityLabel(q: string): string {
@@ -65,7 +83,7 @@ function quantityLabel(q: string): string {
 export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Invoice ${d.number}`);
-  pdf.setAuthor("Maple Maven Designs");
+  pdf.setAuthor(d.companyName);
   pdf.setCreator("Maple Maven Operations");
   // Brand fonts only: Poppins for text, Playfair Display for the title, company name and tagline.
   pdf.registerFontkit(fontkit);
@@ -82,12 +100,34 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   let page = pdf.addPage([W, H]);
   let y = H - M;
 
-  const text = (s: string, x: number, yy: number, o: { font?: PDFFont; size?: number; color?: ReturnType<typeof rgb>; right?: boolean } = {}) => {
+  const text = (
+    s: string,
+    x: number,
+    yy: number,
+    o: { font?: PDFFont; size?: number; color?: ReturnType<typeof rgb>; right?: boolean; center?: boolean } = {},
+  ) => {
     const font = o.font ?? regular;
     const size = o.size ?? 10;
+    const color = o.color ?? INK;
     const str = safe(s);
-    const xx = o.right ? x - font.widthOfTextAtSize(str, size) : x;
-    page.drawText(str, { x: xx, y: yy, size, font, color: o.color ?? INK });
+    const width = measure(font, str, size);
+    let xx = o.right ? x - width : o.center ? x - width / 2 : x;
+    str.split(NAIRA).forEach((part, i) => {
+      if (i > 0) {
+        // ₦ = the font's own N with two horizontal strokes across it, so the PDF keeps to the brand fonts.
+        const w = nairaWidth(font, size);
+        page.drawText("N", { x: xx + size * 0.06, y: yy, size, font, color });
+        const thickness = size * (font === bold ? 0.075 : 0.06);
+        for (const h of [0.27, 0.44]) {
+          page.drawLine({ start: { x: xx, y: yy + size * h }, end: { x: xx + w, y: yy + size * h }, thickness, color });
+        }
+        xx += w;
+      }
+      if (part) {
+        page.drawText(part, { x: xx, y: yy, size, font, color });
+        xx += font.widthOfTextAtSize(part, size);
+      }
+    });
   };
   const rule = (yy: number, from = M, to = W - M, color = RULE, thickness = 0.75) =>
     page.drawLine({ start: { x: from, y: yy }, end: { x: to, y: yy }, thickness, color });
@@ -105,7 +145,7 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   const logoW = (logo.width / logo.height) * logoH;
   page.drawImage(logo, { x: M, y: y - logoH, width: logoW, height: logoH });
   let leftY = y - logoH - 16;
-  text("Maple Maven Designs", M, leftY, { font: display, size: 11.5 });
+  text(d.companyName, M, leftY, { font: display, size: 11.5 });
   leftY -= 12;
   tracked(SERVICES, M, leftY, 6.5);
   for (const line of splitLines(d.company)) {
@@ -116,9 +156,9 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   text("INVOICE", W - M, y - 22, { font: display, size: 26, color: GOLD, right: true });
   let rightY = y - 44;
   const meta: [string, string][] = [
-    ["Invoice no.", d.status === "DRAFT" ? "Draft" : d.number],
-    ["Issue date", d.issueDate ? formatDate(d.issueDate) : "Not issued"],
-    ["Due date", formatDate(d.dueDate)],
+    ["Invoice #", d.status === "DRAFT" ? "Draft" : d.number],
+    ["Issued", d.issueDate ? formatDate(d.issueDate) : "Not issued"],
+    ["Due", formatDate(d.dueDate)],
     ["Project", d.project.code],
   ];
   for (const [k, v] of meta) {
@@ -157,9 +197,9 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   y -= 18;
   const tableHead = () => {
     page.drawRectangle({ x: M, y: y - 7, width: W - 2 * M, height: 22, color: PANEL });
-    text("Description", M + 8, y, { font: bold, size: 9 });
-    text("Qty", COL_QTY_R, y, { font: bold, size: 9, right: true });
-    text("Unit price", COL_PRICE_R, y, { font: bold, size: 9, right: true });
+    text("Item", M + 8, y, { font: bold, size: 9 });
+    text("Price", COL_PRICE_R, y, { font: bold, size: 9, right: true });
+    text("Quantity", COL_QTY_R, y, { font: bold, size: 9, right: true });
     text("Amount", COL_AMT_R - 8, y, { font: bold, size: 9, right: true });
     y -= 24;
   };
@@ -172,14 +212,32 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   tableHead();
 
   for (const line of d.lines) {
+    if (line.heading) {
+      // Section title across the whole row, e.g. GYPSUM BOARD INSTALLATION.
+      const titleLines = wrap(safe(line.description), bold, 9.5, W - 2 * M - 16);
+      // Keep the heading with at least its first line item (about 36 pt) rather than alone at the foot of a page.
+      if (y - (titleLines.length * 13 + 30 + 36) < M + 40) {
+        newPage();
+        tableHead();
+      }
+      y -= 4;
+      for (const tl of titleLines) {
+        text(tl, M + 8, y, { font: bold, size: 9.5 });
+        y -= 13;
+      }
+      y -= 6;
+      rule(y + 8);
+      y -= 4;
+      continue;
+    }
     const descLines = wrap(safe(line.description), regular, 10, DESC_W);
     const needed = descLines.length * 13 + 10;
     if (y - needed < M + 40) {
       newPage();
       tableHead();
     }
-    text(quantityLabel(line.quantity), COL_QTY_R, y, { size: 10, right: true });
     text(money(line.unitPriceKobo), COL_PRICE_R, y, { size: 10, right: true });
+    text(quantityLabel(line.quantity), COL_QTY_R, y, { size: 10, right: true });
     text(money(line.amountKobo), COL_AMT_R - 8, y, { size: 10, right: true });
     for (const dl of descLines) {
       text(dl, M + 8, y, { size: 10 });
@@ -196,18 +254,23 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
     [`VAT (${d.vatRateBp / 100}%)`, money(d.totals.vat), false],
     ["Total", money(d.totals.gross), true],
   ];
-  if (d.totals.paid > 0n) {
-    totals.push(["Paid", `-${money(d.totals.paid)}`, false]);
-    totals.push(["Balance due", money(d.totals.balance), true]);
-  }
-  if (y - totals.length * 18 - 20 < M + 40) newPage();
+  if (d.totals.paid > 0n) totals.push(["Paid", `-${money(d.totals.paid)}`, false]);
+  if (y - totals.length * 18 - 60 < M + 40) newPage();
   y -= 8;
   for (const [k, v, strong] of totals) {
-    if (strong) rule(y + 12, 330, W - M, GOLD_RULE);
-    text(k, COL_PRICE_R - 60, y, { font: strong ? bold : regular, size: strong ? 11 : 10, color: strong ? INK : MUTED, right: true });
+    if (strong) {
+      y -= 4;
+      rule(y + 14, 330, W - M, GOLD_RULE);
+    }
+    text(k, COL_QTY_R - 20, y, { font: strong ? bold : regular, size: strong ? 11 : 10, color: strong ? INK : MUTED, right: true });
     text(v, COL_AMT_R - 8, y, { font: strong ? bold : regular, size: strong ? 11 : 10, right: true });
     y -= strong ? 20 : 16;
   }
+  // What the client still owes, in large print as on Maple Maven's own invoices.
+  y -= 10;
+  text("Amount due", COL_QTY_R - 20, y, { font: bold, size: 13, right: true });
+  text(money(d.totals.balance), COL_AMT_R - 8, y, { font: bold, size: 13, right: true });
+  y -= 10;
 
   // ---- Notes and payment details.
   const blocks: [string, string][] = [];
@@ -224,6 +287,33 @@ export async function renderInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
       y -= 13;
     }
   }
+
+  // ---- Contract wording and signature, kept together (the invoice doubles as the contract).
+  const termLines = splitLines(d.terms).flatMap((l) => wrap(safe(l), regular, 9, W - 2 * M));
+  const sigImage = d.signature ? await embedImage(pdf, d.signature) : null;
+  const blockH = (termLines.length ? termLines.length * 12 + 20 : 0) + 120;
+  if (y - blockH < M + 20) newPage();
+  if (termLines.length) {
+    y -= 22;
+    rule(y + 10);
+    for (const l of termLines) {
+      text(l, M, y, { size: 9, color: MUTED });
+      y -= 12;
+    }
+  }
+  const sigW = 200;
+  const sigCx = M + sigW / 2;
+  y -= 26;
+  text(d.companyName, sigCx, y, { font: bold, size: 9.5, center: true });
+  const lineY = y - 62;
+  if (sigImage) {
+    const scale = Math.min(170 / sigImage.width, 46 / sigImage.height);
+    const w = sigImage.width * scale;
+    const h = sigImage.height * scale;
+    page.drawImage(sigImage, { x: sigCx - w / 2, y: lineY + 4, width: w, height: h });
+  }
+  rule(lineY, M, M + sigW, MUTED, 0.6);
+  text(d.issueDate ? formatDate(d.issueDate) : "Date", sigCx, lineY - 13, { size: 9, color: MUTED, center: true });
 
   // ---- Footer on every page.
   const pages = pdf.getPages();
@@ -269,7 +359,7 @@ function wrap(s: string, font: PDFFont, size: number, width: number): string[] {
 
 function safeWidth(font: PDFFont, s: string, size: number): number {
   try {
-    return font.widthOfTextAtSize(s, size);
+    return measure(font, s, size);
   } catch {
     return s.length * size * 0.6; // unencodable characters are replaced when drawn; estimate meanwhile
   }
@@ -278,7 +368,17 @@ function safeWidth(font: PDFFont, s: string, size: number): number {
 function makeSanitizer(font: PDFFont) {
   const supported = new Set(font.getCharacterSet());
   return (s: string) =>
-    Array.from(s.replace(/₦/g, "NGN ").normalize("NFKD").replace(/[\u0300-\u036f]/g, ""))
-      .map((ch) => (supported.has(ch.codePointAt(0)!) || ch === " " ? ch : "?"))
+    Array.from(s.normalize("NFKD").replace(/[\u0300-\u036f]/g, ""))
+      .map((ch) => (supported.has(ch.codePointAt(0)!) || ch === " " || ch === NAIRA ? ch : "?"))
       .join("");
+}
+
+/** The signature as uploaded: PNG normally, JPEG accepted. Null if it can't be read, so the PDF still renders. */
+async function embedImage(pdf: PDFDocument, bytes: Uint8Array) {
+  try {
+    return bytes[0] === 0x89 ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+  } catch (err) {
+    console.error("signature image unreadable", err);
+    return null;
+  }
 }

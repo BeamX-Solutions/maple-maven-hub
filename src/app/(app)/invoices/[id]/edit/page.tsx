@@ -44,6 +44,7 @@ export default async function EditInvoicePage(props: PageProps<"/invoices/[id]/e
           vatPercent: vatPercentLabel(inv.vatRateBp),
           notes: inv.notes ?? "",
           lines: inv.lines.map((l) => ({
+            heading: l.isHeading,
             description: l.description,
             quantity: l.quantity.toFixed(2).replace(/\.00$/, ""),
             unitPrice: koboToInput(l.unitPriceKobo).replace(/\.00$/, ""),

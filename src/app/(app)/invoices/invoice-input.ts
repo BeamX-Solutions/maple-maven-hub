@@ -8,7 +8,8 @@ import { nairaToKobo } from "@/lib/money";
 import { projectScope } from "@/lib/permissions";
 import { NEW_CLIENT } from "../projects/form-shared";
 
-export type LineValues = { description: string; quantity: string; unitPrice: string };
+/** A line item, or a section heading ("GYPSUM BOARD INSTALLATION") that has only a description. */
+export type LineValues = { heading: boolean; description: string; quantity: string; unitPrice: string };
 
 export type InvoiceFormValues = {
   projectId: string;
@@ -31,7 +32,7 @@ export type InvoiceInput = {
   dueDate: Date;
   vatRateBp: number;
   notes: string | null;
-  lines: { description: string; quantity: string; unitPriceKobo: bigint }[];
+  lines: { description: string; quantity: string; unitPriceKobo: bigint; isHeading: boolean }[];
 };
 
 export const MAX_LINES = 100;
@@ -44,6 +45,7 @@ export function readInvoiceValues(formData: FormData): InvoiceFormValues {
   const descriptions = all("lineDescription");
   const quantities = all("lineQuantity");
   const prices = all("lineUnitPrice");
+  const kinds = all("lineKind");
   return {
     projectId: get("projectId"),
     clientId: get("clientId"),
@@ -54,6 +56,7 @@ export function readInvoiceValues(formData: FormData): InvoiceFormValues {
     vatPercent: get("vatPercent"),
     notes: get("notes"),
     lines: descriptions.slice(0, MAX_LINES + 1).map((description, i) => ({
+      heading: kinds[i] === "heading",
       description,
       quantity: quantities[i] ?? "",
       unitPrice: prices[i] ?? "",
@@ -98,11 +101,11 @@ export async function validateInvoice(
   const notes = values.notes.trim();
   if (notes.length > 2000) errors.notes = "Keep the notes under 2,000 characters.";
 
-  // Rows left completely empty are ignored (the form always offers a blank one).
+  // Rows with no description and no price are ignored: the form's blank row already has quantity 1.
   const rows = values.lines
     .map((l, index) => ({ ...l, index }))
-    .filter((l) => l.description.trim() || l.quantity.trim() || l.unitPrice.trim());
-  if (rows.length === 0) errors.lines = "Add at least one line item.";
+    .filter((l) => l.description.trim() || (!l.heading && l.unitPrice.trim()));
+  if (!rows.some((r) => !r.heading)) errors.lines = "Add at least one line item.";
   if (rows.length > MAX_LINES) errors.lines = `An invoice can have up to ${MAX_LINES} lines.`;
 
   const lines: InvoiceInput["lines"] = [];
@@ -112,6 +115,10 @@ export async function validateInvoice(
     const description = row.description.trim();
     if (!description) errors[key("description")] = "Describe the item.";
     else if (description.length > 500) errors[key("description")] = "Keep it under 500 characters.";
+    if (row.heading) {
+      if (description && description.length <= 500) lines.push({ description, quantity: "0.00", unitPriceKobo: 0n, isHeading: true });
+      continue;
+    }
 
     const qty = parseQuantity(row.quantity);
     if (!row.quantity.trim()) errors[key("quantity")] = "Enter a quantity.";
@@ -131,11 +138,11 @@ export async function validateInvoice(
     }
 
     if (description && qty !== null && qty > 0n && price !== null) {
-      lines.push({ description, quantity: `${qty / 100n}.${(qty % 100n).toString().padStart(2, "0")}`, unitPriceKobo: price });
+      lines.push({ description, quantity: `${qty / 100n}.${(qty % 100n).toString().padStart(2, "0")}`, unitPriceKobo: price, isHeading: false });
       net += lineNetKobo(qty, price);
     }
   }
-  if (!errors.lines && lines.length === rows.length && net === 0n && rows.length > 0) {
+  if (!errors.lines && lines.length === rows.length && net === 0n) {
     errors.lines = "The invoice total is ₦0. Check the prices.";
   }
 

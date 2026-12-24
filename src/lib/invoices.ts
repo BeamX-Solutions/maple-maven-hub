@@ -1,6 +1,7 @@
 import "server-only";
 import type { InvoiceStatus, Prisma } from "@prisma/client";
 import { invoiceTotals } from "./money";
+import type { InvoiceNumbering } from "./settings";
 
 // Invoice lifecycle:
 //   DRAFT --issue--> SENT --payments--> PART_PAID --> PAID
@@ -42,16 +43,37 @@ export function invoiceFigures(inv: {
   return { ...totals, paid, balance: totals.gross - paid };
 }
 
-/** The next number for a year, e.g. MMD-2026-0007. Call inside the transaction that saves it. */
-export async function nextInvoiceNumber(tx: Prisma.TransactionClient, prefix: string, year: number): Promise<string> {
-  const stem = `${prefix}${year}-`;
-  const rows = await tx.invoice.findMany({ where: { number: { startsWith: stem } }, select: { number: true } });
-  let max = 0;
-  for (const r of rows) {
-    const n = Number(r.number.slice(stem.length));
-    if (Number.isInteger(n) && n > max) max = n;
+/**
+ * The next invoice number. Call inside the transaction that saves it.
+ * running: prefix + one more than the highest issued so far, and never below `start` (161 after 160 issued elsewhere).
+ * yearly: prefix + year + four digits, e.g. MMD-2027-0001.
+ */
+export async function nextInvoiceNumber(tx: Prisma.TransactionClient, cfg: InvoiceNumbering, year: number): Promise<string> {
+  if (cfg.style === "yearly") {
+    const stem = `${cfg.prefix}${year}-`;
+    return `${stem}${String(maxNumber(await numbersStartingWith(tx, stem), stem) + 1).padStart(4, "0")}`;
   }
-  return `${stem}${String(max + 1).padStart(4, "0")}`;
+  const max = maxNumber(await numbersStartingWith(tx, cfg.prefix), cfg.prefix);
+  return `${cfg.prefix}${Math.max(max + 1, cfg.start)}`;
+}
+
+async function numbersStartingWith(tx: Prisma.TransactionClient, stem: string): Promise<string[]> {
+  const rows = await tx.invoice.findMany({
+    where: { number: { startsWith: stem }, NOT: { number: { startsWith: DRAFT_NUMBER_PREFIX } } },
+    select: { number: true },
+  });
+  return rows.map((r) => r.number);
+}
+
+/** The highest n among numbers that are exactly `stem` + digits (so 2027-0001 doesn't count as a running number). */
+function maxNumber(numbers: string[], stem: string): number {
+  let max = 0;
+  for (const num of numbers) {
+    const rest = num.slice(stem.length);
+    if (!/^\d{1,9}$/.test(rest)) continue;
+    max = Math.max(max, Number(rest));
+  }
+  return max;
 }
 
 export const PAYMENT_METHODS = ["Bank transfer", "Cheque", "Cash", "POS"] as const;

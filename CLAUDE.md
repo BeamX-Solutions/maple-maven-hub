@@ -66,7 +66,7 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   the reset template and the invoice PDF use the same palette. **Only these two fonts, everywhere** (the user's rule):
   no monospace or system font stacks (`--font-mono` points at Poppins); emails load both from Google Fonts with only
   generic fallbacks; the PDF embeds Poppins Regular/SemiBold and Playfair Bold/Italic via `@pdf-lib/fontkit`
-  (base64 in `src/lib/pdf/fonts.ts`). Neither font has ₦ or Yoruba dotted letters, so the PDF prints "NGN" and strips accents.
+  (base64 in `src/lib/pdf/fonts.ts`). Neither font has ₦ or Yoruba dotted letters: the invoice PDF draws ₦ itself and strips accents.
 - Pages: `/login` (show-password, forgot-password email), `/auth/confirm` (email link → session), `(app)` route group with
   the shell (`(app)/layout.tsx` + `shell-frame.tsx`), `/dashboard` (office roles: stats, needs-attention, projects by site;
   site staff: tasks overdue / due today), `/account/password`.
@@ -109,11 +109,19 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   Outstanding/Overdue totals; CSV at `/invoices/export`), `/invoices/new?project=` and `/invoices/[id]/edit` (drafts
   only; line items with live totals; "New client…" inline), `/invoices/[id]` (lines, totals, Bill to with editable client
   details, payments with record/remove, Issue / Email again / Void), `/invoices/[id]/pdf` (opens in the browser).
-  Lifecycle in `src/lib/invoices.ts`: drafts carry a throwaway `DRAFT-<uuid>` number; issuing assigns
-  `<invoice_prefix><year>-0001` (gapless: issued invoices are voided, never deleted; void only with no payments) and
-  emails the PDF to the client. Status from payments (SENT/PART_PAID/PAID); OVERDUE is computed on read
+  Lifecycle in `src/lib/invoices.ts`: drafts carry a throwaway `DRAFT-<uuid>` number; issuing assigns the next number
+  (gapless: issued invoices are voided, never deleted; void only with no payments) and emails the PDF to the client.
+  Numbering (23 Dec 2026, from Emeka's invoice #160): `invoice_numbering` = running (default: prefix + one more than the
+  highest issued, never below `invoice_next_number`, which should be 161) or yearly (`<prefix><year>-0001`).
+  Layout follows his invoice: columns Item / Price / Quantity / Amount, heading rows (`InvoiceLine.isHeading`, qty 0,
+  price 0, so every total ignores them), "Amount due" in large print, terms (`invoice_terms`) and a signature block
+  signed by `invoice_company_name` (default Maple Maven Limited) with the image at `invoice_signature_path` (Storage,
+  `settings/`; never on drafts or void). The PDF draws ₦ from Poppins' N plus two strokes. All of it is editable in
+  Admin › Invoices (`/admin/invoices`, director), which also opens a sample PDF. Still waiting on Emeka: his 0.5% tax
+  skips some lines (board, profile), which per-invoice VAT can't express yet; which logo/tagline is current; whether
+  the client signs too. Status from payments (SENT/PART_PAID/PAID); OVERDUE is computed on read
   (`effectiveStatus`, `statusWhere`), never stored. PDF via `pdf-lib` (`src/lib/pdf/invoice-pdf.ts`, logo embedded in
-  `logo.ts`): standard fonts have no ₦, so amounts print as "NGN". Optional settings `invoice_company_details` and
+  `logo.ts`; ₦ drawn by hand, see above). Optional settings `invoice_company_details` and
   `invoice_payment_details` print the address/TIN and bank details. `notify()` now takes email attachments (not logged)
   and returns per-channel results; without `EMAIL_API_KEY` an email is only logged and the page says nothing was sent.
   Overdue invoices show in the dashboard's "Needs your attention" for directors and accounts. Shared CSV helpers in `src/lib/csv.ts`.
@@ -154,15 +162,19 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
    and fill `WHATSAPP_TEMPLATE_*` once approved; set `CRON_SECRET` and the rest of `.env` in Vercel.
 3. Deployed to Vercel on 11 Dec 2026: https://maple-maven-hub.vercel.app (region dub1, deploys from `main`).
    Env vars in Vercel are everything in `.env` except `SEED_ADMIN_*`, with `APP_URL` set to the Vercel URL.
-   Test data is in the live DB again for the client review (re-added 16 Dec, demo added 17 Dec 2026): four `@example.com`
-   review logins, project `TEST-001`, and five `DEMO-` sample projects across the four sites (`testdata:demo`; two run by the
-   test PM, three sample people without logins, invoices numbered `DEMO-2026-000x`). Client review guide (Claude Docs):
+   Live DB cleared on 23 Dec 2026 after the client demo (`testdata:remove -- --users`): only the developer's director
+   login, the four sites, categories and settings remain, ready for the client's own testers (Emeka as director plus a PM,
+   added via Admin › People). Demo minutes' follow-ups: hide budgets from PMs, tasks → milestone-based PM focus, project
+   brief + files, client workspace, logistics spend report, Emeka's invoice template, two-tier expenses (transfer → breakdown).
+   The demo data can be re-added with `testdata:accounts` + `testdata:seed` + `testdata:demo`. Client review guide (Claude Docs):
    https://claude.ai/artifact/QABorACnjWdLHrueJAW3Eh.
    Scripts in `scripts/test-data/`: `npm run testdata:accounts | testdata:seed | testdata:demo | testdata:check | testdata:remove [-- --users]`
    (`remove` deletes TEST-001, every `DEMO-` project and their `example.com` clients).
    `testdata:check` signs in as each role and opens every page (live site by default, or pass a URL): access, scope,
    crashes and what each role sees; 184 checks, all passing on 12 Dec. Passwords in `scripts/test-data/.accounts.tsv`
-   (gitignored). Remove the test data before launch and before switching email on.
+   (gitignored). `remove` doesn't delete Storage files (receipts/photos); clear orphans in the `attachments` bucket by hand.
+   From the developer's machine the DB can take ~15 s to connect, past Prisma's 5 s default: append
+   `&connect_timeout=60&pool_timeout=120&connection_limit=1` to `DATABASE_URL` in the shell for scripts (the site is unaffected).
 4. Next: data import (where existing records live is still an open question), pilot prep.
 
 ## Open questions (placeholders in code until answered)

@@ -21,20 +21,66 @@ export async function vatRateBp(): Promise<number> {
   return Number.isInteger(n) && n >= 0 && n <= 10_000 ? n : 750;
 }
 
-/** Invoice numbers are `<prefix><year>-<0001>`, e.g. MMD-2026-0001. */
-export async function invoicePrefix(): Promise<string> {
-  const row = await db.setting.findUnique({ where: { key: "invoice_prefix" } });
-  return row?.value.trim() || "MMD-";
+export type InvoiceNumbering = {
+  /** running: 161, 162, … carrying on from the invoices issued before the app. yearly: MMD-2027-0001, restarting each January. */
+  style: "running" | "yearly";
+  /** Put in front of every number. May be blank. */
+  prefix: string;
+  /** Running style only: the lowest number the next invoice may take (e.g. 161 after 160 invoices issued elsewhere). */
+  start: number;
+};
+
+export const INVOICE_NUMBERING_DEFAULT: InvoiceNumbering = { style: "running", prefix: "", start: 1 };
+
+export async function invoiceNumbering(): Promise<InvoiceNumbering> {
+  const rows = await db.setting.findMany({ where: { key: { in: ["invoice_numbering", "invoice_prefix", "invoice_next_number"] } } });
+  const get = (key: string) => rows.find((r) => r.key === key)?.value.trim();
+  const start = Number(get("invoice_next_number"));
+  return {
+    style: get("invoice_numbering") === "yearly" ? "yearly" : "running",
+    prefix: get("invoice_prefix") ?? INVOICE_NUMBERING_DEFAULT.prefix,
+    start: Number.isInteger(start) && start >= 1 ? start : INVOICE_NUMBERING_DEFAULT.start,
+  };
 }
 
-/**
- * Free text printed on invoice PDFs, one item per line. Optional until accounts confirms the template:
- * invoice_company_details (address, phone, email, TIN) and invoice_payment_details (bank, account name and number).
- */
-export async function invoiceTemplateText(): Promise<{ company: string; payment: string }> {
-  const rows = await db.setting.findMany({ where: { key: { in: ["invoice_company_details", "invoice_payment_details"] } } });
-  const get = (key: string) => rows.find((r) => r.key === key)?.value.trim() ?? "";
-  return { company: get("invoice_company_details"), payment: get("invoice_payment_details") };
+export const INVOICE_TEMPLATE_DEFAULTS = {
+  companyName: "Maple Maven Limited",
+  terms: "By signing this document, the customer agrees to the services and conditions described in this document.",
+};
+
+export type InvoiceTemplate = {
+  /** Printed at the top and on the signature block: invoices double as contracts, so the company's legal name. */
+  companyName: string;
+  /** Free text, one item per line: address, phone, email, TIN. May be empty. */
+  company: string;
+  /** Free text, one item per line: bank, account name and number. May be empty. */
+  payment: string;
+  /** The contract wording printed above the signature. May be empty. */
+  terms: string;
+  /** Storage path of the signature image (PNG), or "" for none. */
+  signaturePath: string;
+};
+
+export const INVOICE_TEMPLATE_KEYS = {
+  companyName: "invoice_company_name",
+  company: "invoice_company_details",
+  payment: "invoice_payment_details",
+  terms: "invoice_terms",
+  signaturePath: "invoice_signature_path",
+} as const;
+
+/** What invoice PDFs print besides the invoice itself. A setting that was never saved falls back to the default. */
+export async function invoiceTemplate(): Promise<InvoiceTemplate> {
+  const keys = Object.values(INVOICE_TEMPLATE_KEYS);
+  const rows = await db.setting.findMany({ where: { key: { in: keys } } });
+  const get = (key: string) => rows.find((r) => r.key === key)?.value.trim();
+  return {
+    companyName: get(INVOICE_TEMPLATE_KEYS.companyName) || INVOICE_TEMPLATE_DEFAULTS.companyName,
+    company: get(INVOICE_TEMPLATE_KEYS.company) ?? "",
+    payment: get(INVOICE_TEMPLATE_KEYS.payment) ?? "",
+    terms: get(INVOICE_TEMPLATE_KEYS.terms) ?? INVOICE_TEMPLATE_DEFAULTS.terms,
+    signaturePath: get(INVOICE_TEMPLATE_KEYS.signaturePath) ?? "",
+  };
 }
 
 /**

@@ -82,21 +82,29 @@ export default async function InvoicePage(props: PageProps<"/invoices/[id]">) {
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted">
-                  <th className="px-4 py-3 font-semibold">Description</th>
-                  <th className="px-3 py-3 text-right font-semibold">Qty</th>
-                  <th className="px-3 py-3 text-right font-semibold">Unit price</th>
+                  <th className="px-4 py-3 font-semibold">Item</th>
+                  <th className="px-3 py-3 text-right font-semibold">Price</th>
+                  <th className="px-3 py-3 text-right font-semibold">Quantity</th>
                   <th className="px-4 py-3 text-right font-semibold">Amount</th>
                 </tr>
               </thead>
               <tbody>
-                {inv.lines.map((l) => (
-                  <tr key={l.id} className="border-b border-border align-top last:border-b-0">
-                    <td className="px-4 py-3 whitespace-pre-line">{l.description}</td>
-                    <td className="ds-mono px-3 py-3 text-right">{l.quantity.toFixed(2).replace(/\.00$/, "")}</td>
-                    <td className="ds-mono px-3 py-3 text-right">{formatNaira(l.unitPriceKobo)}</td>
-                    <td className="ds-mono px-4 py-3 text-right font-semibold">{formatNaira(lineKobo(l.quantity, l.unitPriceKobo))}</td>
-                  </tr>
-                ))}
+                {inv.lines.map((l) =>
+                  l.isHeading ? (
+                    <tr key={l.id} className="border-b border-border bg-surface-2 last:border-b-0">
+                      <th scope="rowgroup" colSpan={4} className="px-4 pt-4 pb-2 text-left text-xs font-semibold tracking-wide uppercase">
+                        {l.description}
+                      </th>
+                    </tr>
+                  ) : (
+                    <tr key={l.id} className="border-b border-border align-top last:border-b-0">
+                      <td className="px-4 py-3 whitespace-pre-line">{l.description}</td>
+                      <td className="ds-mono px-3 py-3 text-right">{formatNaira(l.unitPriceKobo)}</td>
+                      <td className="ds-mono px-3 py-3 text-right">{l.quantity.toFixed(2).replace(/\.00$/, "")}</td>
+                      <td className="ds-mono px-4 py-3 text-right font-semibold">{formatNaira(lineKobo(l.quantity, l.unitPriceKobo))}</td>
+                    </tr>
+                  ),
+                )}
               </tbody>
             </table>
             <dl className="ml-auto flex max-w-[340px] flex-col gap-1.5 border-t border-border px-4 py-3.5 text-sm">
