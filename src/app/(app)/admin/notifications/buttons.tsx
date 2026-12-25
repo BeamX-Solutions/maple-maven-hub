@@ -23,7 +23,7 @@ export function RunJobButton({ job, label, confirmText }: { job: "daily" | "week
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={pending}
+        <button type="button" className="btn btn-secondary btn-sm" disabled={pending}
           onClick={() => {
             if (confirm(confirmText)) startTransition(() => run());
           }}>

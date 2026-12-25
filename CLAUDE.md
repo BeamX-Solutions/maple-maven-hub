@@ -136,7 +136,8 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
   `src/lib/email.ts`: Resend or SendGrid over HTTP (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`). Every email is sent as
   plain text plus branded HTML built from that text by `src/lib/email-html.ts` (a link alone on a line becomes a button, "• " lines a
   list, ALL-CAPS lines headings; logo inline via CID from `email-logo.ts`), so wording stays plain text. Without a key it's
-  log-only. WhatsApp sends via Graph API `/{WHATSAPP_PHONE_NUMBER_ID}/messages` (`WHATSAPP_ACCESS_TOKEN`, a system-user
+  log-only. Tested end to end on 24–25 Dec 2026 from a throwaway Meta portfolio ("Chimaobi Dev Test", test number +1 555 654 1819):
+  free text and the approved `task_assigned` / `task_due_tomorrow` templates arrived. WhatsApp sends via Graph API `/{WHATSAPP_PHONE_NUMBER_ID}/messages` (`WHATSAPP_ACCESS_TOKEN`, a system-user
   token). Delivery receipts: `/api/webhooks/whatsapp` (GET = Meta's verify-token handshake, POST checked with
   `X-Hub-Signature-256` against `WHATSAPP_APP_SECRET`); the webhook URL is set once in the Meta app dashboard.
   Scheduled jobs (`vercel.json`, 06:00 UTC = 07:00 Lagos; `/api/cron/*`, Bearer `CRON_SECRET`): daily = one digest per
@@ -172,6 +173,11 @@ Out of scope: native apps, payroll/HR, inventory, client portal, online payments
    Admin › People; they sign in with Forgot password (Supabase sends via Resend SMTP, branded template). Everything they
    enter is test data, to be cleared before the pilot. Fix reported bugs first (from 4 Jan), then the follow-ups. Demo minutes' follow-ups: hide budgets from PMs, tasks → milestone-based PM focus, project
    brief + files, client workspace, logistics spend report, Emeka's invoice template, two-tier expenses (transfer → breakdown).
+   Post-pilot idea (24 Dec 2026, from the developer): log expenses by WhatsApp chat. Staff send a receipt photo to the
+   business number; a guided chat asks project (from their scope), amount and description, then the expense enters
+   the normal approval flow; STATUS lists theirs; PMs approve with buttons. Sender matched by `User.phone`. Inbound
+   messages already reach `/api/webhooks/whatsapp` (ignored today). Needs WhatsApp live first; replies inside the
+   24-hour window are free. Estimate 4–5 days. Not yet raised with Emeka.
    The demo data can be re-added with `testdata:accounts` + `testdata:seed` + `testdata:demo`. Client review guide (Claude Docs):
    https://claude.ai/artifact/QABorACnjWdLHrueJAW3Eh.
    Scripts in `scripts/test-data/`: `npm run testdata:accounts | testdata:seed | testdata:demo | testdata:check | testdata:remove [-- --users]`

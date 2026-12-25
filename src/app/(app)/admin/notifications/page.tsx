@@ -187,7 +187,7 @@ function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
     <p className={`flex items-start gap-2 text-[13.5px] ${ok ? "" : "text-amber-fg"}`}>
       {ok ? <CheckIcon className="icon icon-sm mt-0.5 text-green-fg" /> : <AlertIcon className="icon icon-sm mt-0.5" />}
-      <span>{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>
   );
 }
